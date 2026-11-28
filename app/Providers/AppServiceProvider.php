@@ -226,7 +226,9 @@ class AppServiceProvider extends ServiceProvider
 
     private static function monitoredTaskKey(string $command): ?string
     {
-        foreach (['tracker:prune-ghost-peers', 'hnr:evaluate', 'ops:monitor'] as $key) {
+        // The HnR command records its own successful *enabled* review.
+        // Scheduler's zero-exit event also fires for its disabled no-op.
+        foreach (['tracker:prune-ghost-peers', 'ops:monitor'] as $key) {
             if (str_contains($command, $key)) {
                 return $key;
             }

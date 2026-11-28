@@ -8,7 +8,11 @@ use App\Models\User;
 use App\Services\Hnr\HnrSettings;
 use App\Services\Operations\OperationsTelemetry;
 use App\Services\Settings\SiteSettingsRepository;
+use Illuminate\Console\Events\ScheduledTaskFinished;
+use Illuminate\Console\Events\ScheduledTaskStarting;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 final class HnrOperationsStatusTest extends TestCase
@@ -61,6 +65,20 @@ final class HnrOperationsStatusTest extends TestCase
     public function test_disabled_noop_does_not_claim_a_successful_hnr_review(): void
     {
         $this->artisan('hnr:evaluate')->assertSuccessful();
+        $this->assertDatabaseMissing('ops_job_status', ['job_key' => 'hnr:evaluate']);
+    }
+
+    public function test_scheduler_success_events_do_not_mark_disabled_hnr_noops_as_completed_evaluations(): void
+    {
+        // Simulate the scheduler's event pipeline around an actual disabled
+        // invocation; the generic listener must not write a false success.
+        $scheduled = app(Schedule::class)->command('hnr:evaluate');
+        $scheduled->exitCode = 0;
+
+        Event::dispatch(new ScheduledTaskStarting($scheduled));
+        $this->artisan('hnr:evaluate')->assertSuccessful();
+        Event::dispatch(new ScheduledTaskFinished($scheduled, 0.01));
+
         $this->assertDatabaseMissing('ops_job_status', ['job_key' => 'hnr:evaluate']);
     }
 
