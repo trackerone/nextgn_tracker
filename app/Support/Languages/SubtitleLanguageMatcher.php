@@ -31,15 +31,18 @@ final class SubtitleLanguageMatcher
 
         foreach (preg_split('/[,;\/|]+/u', $value) ?: [] as $part) {
             $language = mb_strtolower(trim($part));
-            $language = str_replace(['-', '_'], ' ', $language);
             $language = preg_replace('/\s+/u', ' ', $language) ?? $language;
 
             if ($language === '') {
                 continue;
             }
 
+            // Match punctuation-tolerant *known aliases*, but preserve unknown
+            // locale codes such as pt-BR exactly. Browse SQL compares persisted
+            // tokens literally; converting pt-BR to "pt br" breaks parity.
+            $aliasCandidate = str_replace(['-', '_'], ' ', $language);
             foreach (self::ALIASES as $code => $aliases) {
-                if (in_array($language, $aliases, true)) {
+                if (in_array($aliasCandidate, $aliases, true)) {
                     $language = $code;
 
                     break;
