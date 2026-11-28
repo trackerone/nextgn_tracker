@@ -761,6 +761,7 @@ final class TorrentBrowseTest extends TestCase
         $response->assertSee($approved->name);
         $response->assertDontSee($pending->name);
     }
+
     public function test_browse_rows_have_labels_and_layout_rules_for_non_scrolling_responsive_cards(): void
     {
         $member = User::factory()->create();
@@ -789,5 +790,4 @@ final class TorrentBrowseTest extends TestCase
         $this->assertStringContainsString('content: attr(data-label)', $css);
         $this->assertStringContainsString('td[colspan]', $css);
     }
-
 }
