@@ -174,30 +174,7 @@ final class TorrentBrowseQuery
                     });
                 });
 
-                if ($code === 'da') {
-                    // Keep Browse consistent with the canonical read view and
-                    // RSS for releases explicitly marked DKSUBS without
-                    // authoritative subtitle metadata.
-                    $name = "LOWER(REPLACE(REPLACE(REPLACE(torrents.name, '.', ' '), '-', ' '), '_', ' '))";
 
-                    $innerQuery->orWhere(function (Builder $fallback) use ($name): void {
-                        $fallback->where(function (Builder $release) use ($name): void {
-                            $release->whereRaw("$name = ?", ['dksubs'])
-                                ->orWhereRaw("$name LIKE ?", ['dksubs %'])
-                                ->orWhereRaw("$name LIKE ?", ['% dksubs'])
-                                ->orWhereRaw("$name LIKE ?", ['% dksubs %']);
-                        })->where(function (Builder $missing): void {
-                            $missing->whereDoesntHave('metadata')
-                                ->orWhereHas('metadata', function (Builder $metadata): void {
-                                    $metadata->where(function (Builder $primary): void {
-                                        $primary->whereNull('subtitle_language')->orWhere('subtitle_language', '');
-                                    })->where(function (Builder $subtitles): void {
-                                        $subtitles->whereNull('subtitles')->orWhere('subtitles', '');
-                                    });
-                                });
-                        });
-                    });
-                }
             }
         });
     }

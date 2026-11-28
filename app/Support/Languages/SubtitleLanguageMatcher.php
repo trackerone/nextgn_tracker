@@ -65,14 +65,9 @@ final class SubtitleLanguageMatcher
         return array_intersect(self::codes($requested), self::codes($available)) !== [];
     }
 
-    /**
-     * A DKSUBS release explicitly advertises Danish subtitles, but it does
-     * not establish any additional subtitle languages or primary language.
-     */
-    public static function inferredDanishSubtitles(string $releaseName, ?string $primary, ?string $subtitles): bool
+    /** DKSUBS explicitly signals Danish subtitles, not additional languages. */
+    public static function hasDanishMarker(string $releaseName): bool
     {
-        return trim((string) $primary) === ''
-            && trim((string) $subtitles) === ''
-            && preg_match('/(?:^|[._\-\s])DKSUBS(?:$|[._\-\s])/iu', $releaseName) === 1;
+        return preg_match('/(?:^|[._\-\s])DKSUBS(?:$|[._\-\s])/iu', $releaseName) === 1;
     }
 }

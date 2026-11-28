@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Torrents;
 
 use App\Services\BencodeService;
+use App\Support\Languages\SubtitleLanguageMatcher;
 use App\Support\Uploads\UploadTextEncoding;
 use Illuminate\Support\Str;
 
@@ -30,6 +31,8 @@ final class TorrentMetadataExtractor
         $normalizedNfo = $this->normalizeNfo($rawNfo);
         $titleFromName = $this->extractTitleFromReleaseName($infoName);
         $year = $this->extractYear($normalizedNfo) ?? $this->extractYear($infoName);
+        $releaseSubtitles = $infoName !== null && SubtitleLanguageMatcher::hasDanishMarker($infoName)
+            ? 'da' : null;
 
         if ($normalizedNfo === null) {
             $imdbId = $this->extractImdbId($infoName ?? '');
@@ -48,6 +51,7 @@ final class TorrentMetadataExtractor
                 rawNfo: null,
                 rawName: $infoName,
                 parsedName: $titleFromName,
+                subtitles: $releaseSubtitles,
                 videoCodec: $this->extractVideoCodec($infoName),
             );
         }
@@ -77,7 +81,7 @@ final class TorrentMetadataExtractor
             rawName: $infoName,
             parsedName: $title,
             audioLanguage: $this->extractNfoLanguages($normalizedNfo, 'AUD[iI]O[ ._]LANG'),
-            subtitles: $this->extractNfoLanguages($normalizedNfo, 'SUBT[iI]TLES'),
+            subtitles: $this->extractNfoLanguages($normalizedNfo, 'SUBT[iI]TLES') ?? $releaseSubtitles,
             videoCodec: $this->extractVideoCodec($normalizedNfo) ?? $this->extractVideoCodec($infoName),
             audioCodec: $this->extractAudioCodec($normalizedNfo),
         );

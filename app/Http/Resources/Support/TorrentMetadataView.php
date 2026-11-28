@@ -7,7 +7,6 @@ namespace App\Http\Resources\Support;
 use App\Models\Torrent;
 use App\Models\TorrentExternalMetadata;
 use App\Models\TorrentMetadata;
-use App\Support\Languages\SubtitleLanguageMatcher;
 use Illuminate\Database\Eloquent\Model;
 
 final class TorrentMetadataView
@@ -113,16 +112,6 @@ final class TorrentMetadataView
             'tmdb_id' => $metadata !== null ? $metadata->tmdb_id : $this->torrent->tmdb_id,
             'nfo' => $metadata !== null ? $metadata->nfo : $this->torrent->nfo_text,
         ];
-
-        // Only infer what the release name explicitly declares when canonical
-        // subtitle fields are absent. DKSUBS means Danish, not all Nordic subs.
-        if (SubtitleLanguageMatcher::inferredDanishSubtitles(
-            (string) $this->torrent->name,
-            $values['subtitle_language'],
-            $values['subtitles'],
-        )) {
-            $values['subtitles'] = 'da';
-        }
 
         if ($includeCodecs) {
             $values['video_codec'] = $this->codecText($payload['video_codec'] ?? $legacyCodecs['video'] ?? null);
