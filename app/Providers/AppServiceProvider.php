@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Models\SecurityAuditLog;
 use App\Models\User;
+use App\Services\Hnr\HnrSettings;
 use App\Services\Metadata\ExternalMetadataConfig;
 use App\Services\Metadata\ExternalMetadataEnricher;
 use App\Services\Metadata\ExternalMetadataEnrichmentService;
@@ -198,16 +199,35 @@ class AppServiceProvider extends ServiceProvider
     private function registerSchedulerTelemetry(): void
     {
         Event::listen(ScheduledTaskStarting::class, static function (ScheduledTaskStarting $event): void {
-            $key = self::monitoredTaskKey((string) $event->task->command);
+            $command = (string) $event->task->command;
+            if (str_contains($command, 'hnr:evaluate') && app(HnrSettings::class)->enabled()) {
+                app(OperationsTelemetry::class)->job('hnr:evaluate.enabled', 'started');
+            }
+
+            $key = self::monitoredTaskKey($command);
             if (is_string($key)) {
                 app(OperationsTelemetry::class)->job($key, 'started');
             }
         });
 
         Event::listen(ScheduledTaskFinished::class, static function (ScheduledTaskFinished $event): void {
-            $key = self::monitoredTaskKey((string) $event->task->command);
+            $command = (string) $event->task->command;
+            $exitCode = $event->task->exitCode ?? 0;
+
+            // HnR is instrumented at the scheduler boundary instead of
+            // modifying its existing evaluation command. A disabled zero-exit
+            // no-op must not be recorded as an enabled review.
+            if (str_contains($command, 'hnr:evaluate') && app(HnrSettings::class)->enabled()) {
+                app(OperationsTelemetry::class)->job(
+                    'hnr:evaluate.enabled',
+                    $exitCode === 0 ? 'succeeded' : 'failed',
+                    $exitCode === 0 ? (int) round($event->runtime * 1000) : null,
+                    $exitCode === 0 ? null : 'Scheduled HnR evaluation exited with nonzero status',
+                );
+            }
+
+            $key = self::monitoredTaskKey($command);
             if (is_string($key)) {
-                $exitCode = $event->task->exitCode ?? 0;
                 if ($exitCode === 0) {
                     app(OperationsTelemetry::class)->job($key, 'succeeded', (int) round($event->runtime * 1000));
                 } else {
@@ -217,7 +237,12 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Event::listen(ScheduledTaskFailed::class, static function (ScheduledTaskFailed $event): void {
-            $key = self::monitoredTaskKey((string) $event->task->command);
+            $command = (string) $event->task->command;
+            if (str_contains($command, 'hnr:evaluate') && app(HnrSettings::class)->enabled()) {
+                app(OperationsTelemetry::class)->job('hnr:evaluate.enabled', 'failed', null, 'Scheduled HnR evaluation failed');
+            }
+
+            $key = self::monitoredTaskKey($command);
             if (is_string($key)) {
                 app(OperationsTelemetry::class)->job($key, 'failed', null, 'Scheduled command exited with error');
             }
@@ -226,8 +251,8 @@ class AppServiceProvider extends ServiceProvider
 
     private static function monitoredTaskKey(string $command): ?string
     {
-        // The HnR command records its own successful *enabled* review.
-        // Scheduler's zero-exit event also fires for its disabled no-op.
+        // HnR uses explicit enabled-only scheduler telemetry above.
+        // Its disabled zero-exit no-op must never count as a review.
         foreach (['tracker:prune-ghost-peers', 'ops:monitor'] as $key) {
             if (str_contains($command, $key)) {
                 return $key;

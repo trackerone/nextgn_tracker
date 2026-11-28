@@ -58,7 +58,12 @@ final class HnrOperationsStatusTest extends TestCase
             ->assertSeeText('Recorded within the past 10 minutes')
             ->assertSeeText('Latest evaluation failed');
 
+        $scheduled = app(Schedule::class)->command('hnr:evaluate');
+        $scheduled->exitCode = 0;
+        Event::dispatch(new ScheduledTaskStarting($scheduled));
         $this->artisan('hnr:evaluate')->assertSuccessful();
+        Event::dispatch(new ScheduledTaskFinished($scheduled, 0.01));
+
         $this->get(route('sysop.hnr.edit'))
             ->assertOk()
             ->assertSeeText('Successful evaluation within the past 2 hours')

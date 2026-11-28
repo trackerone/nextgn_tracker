@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Console\Commands\EvaluateHnrCommand;
 use App\Http\Middleware\ActiveUserMiddleware;
 use App\Http\Middleware\ApiKeyHmacMiddleware;
 use App\Http\Middleware\EnsureAdminTwoFactorAuthentication;
@@ -46,8 +45,6 @@ return Application::configure(basePath: dirname(__DIR__))
         EventServiceProvider::class,
         RepositoryServiceProvider::class,
     ])
-    // Register the HnR evaluator explicitly for web, test and cron contexts.
-    ->withCommands([EvaluateHnrCommand::class])
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->command('hnr:evaluate')->hourly()->withoutOverlapping(60);
         $schedule->command('tracker:prune-ghost-peers')
