@@ -200,7 +200,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Event::listen(ScheduledTaskStarting::class, static function (ScheduledTaskStarting $event): void {
             $command = (string) $event->task->command;
-            if (str_contains($command, 'hnr:evaluate') && app(HnrSettings::class)->enabled()) {
+            if (self::scheduledHnrEnabled($command)) {
                 app(OperationsTelemetry::class)->job('hnr:evaluate.enabled', 'started');
             }
 
@@ -217,7 +217,7 @@ class AppServiceProvider extends ServiceProvider
             // HnR is instrumented at the scheduler boundary instead of
             // modifying its existing evaluation command. A disabled zero-exit
             // no-op must not be recorded as an enabled review.
-            if (str_contains($command, 'hnr:evaluate') && app(HnrSettings::class)->enabled()) {
+            if (self::scheduledHnrEnabled($command)) {
                 app(OperationsTelemetry::class)->job(
                     'hnr:evaluate.enabled',
                     $exitCode === 0 ? 'succeeded' : 'failed',
@@ -238,7 +238,7 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(ScheduledTaskFailed::class, static function (ScheduledTaskFailed $event): void {
             $command = (string) $event->task->command;
-            if (str_contains($command, 'hnr:evaluate') && app(HnrSettings::class)->enabled()) {
+            if (self::scheduledHnrEnabled($command)) {
                 app(OperationsTelemetry::class)->job('hnr:evaluate.enabled', 'failed', null, 'Scheduled HnR evaluation failed');
             }
 
@@ -247,6 +247,23 @@ class AppServiceProvider extends ServiceProvider
                 app(OperationsTelemetry::class)->job($key, 'failed', null, 'Scheduled command exited with error');
             }
         });
+    }
+
+    /**
+     * Scheduler telemetry must not fail the remaining scheduled tasks when
+     * HnR settings storage is unavailable. Unknown policy means no evidence.
+     */
+    private static function scheduledHnrEnabled(string $command): bool
+    {
+        if (str_contains($command, 'hnr:evaluate') === false) {
+            return false;
+        }
+
+        try {
+            return app(HnrSettings::class)->enabled();
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     private static function monitoredTaskKey(string $command): ?string
