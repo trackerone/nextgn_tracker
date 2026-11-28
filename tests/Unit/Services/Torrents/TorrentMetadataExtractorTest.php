@@ -136,6 +136,9 @@ final class TorrentMetadataExtractorTest extends TestCase
         $none = $this->extractor->extract($payload, 'Subtitles: None');
         $this->assertSame('none', $none->subtitles);
 
+        $notAvailable = $this->extractor->extract($payload, 'Subtitles: N/A');
+        $this->assertSame('n/a', $notAvailable->subtitles);
+
         $empty = $this->extractor->extract($payload, "Subtitles:\nVideo: 1080p");
         $this->assertSame('unspecified', $empty->subtitles);
 

@@ -158,6 +158,23 @@ final class DksubsModerationApprovalTest extends TestCase
         self::assertSame('none', $torrent->fresh()->metadata?->subtitles);
     }
 
+    public function test_ambiguous_group_with_n_a_nfo_is_not_approved(): void
+    {
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
+        $torrent = Torrent::factory()->create([
+            'status' => TorrentStatus::Pending->value,
+            'is_approved' => false,
+            'name' => '22.Example.NORDICSUBS.720p',
+        ]);
+        TorrentMetadata::query()->create(['torrent_id' => $torrent->id, 'subtitles' => 'n/a']);
+
+        $this->actingAs($staff)->postJson(route('api.moderation.uploads.approve', $torrent), [
+            'confirm_release_subtitles' => true,
+        ])->assertUnprocessable();
+
+        self::assertSame(TorrentStatus::Pending, $torrent->fresh()->status);
+    }
+
     public function test_dksubs_with_explicit_danish_subtitles_can_be_approved_without_confirmation(): void
     {
         $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
