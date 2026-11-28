@@ -173,19 +173,17 @@ final class TorrentMetadataExtractor
 
     private function extractNfoLanguages(string $text, string $label): ?string
     {
-        if (preg_match('/'.$label.'[ ._:=-]+([^\r\n]+)/i', $text, $match) !== 1) {
+        if (preg_match('/'.$label.'[ ._:=-]+([^\r\n]*)/i', $text, $match) !== 1) {
             return null;
         }
 
-        $languages = [];
-        $codes = ['ENG' => 'en', 'DAN' => 'da', 'FIN' => 'fi', 'NOR' => 'no', 'SWE' => 'sv', 'GER' => 'de', 'FRE' => 'fr', 'SPA' => 'es'];
-        foreach (preg_split('/[^A-Za-z]+/', $match[1]) ?: [] as $token) {
-            if (isset($codes[strtoupper($token)])) {
-                $languages[] = $codes[strtoupper($token)];
-            }
-        }
+        // An explicit NFO declaration is authoritative even when it says
+        // "None" or uses an unrecognized language name. Preserve the text
+        // for moderation instead of replacing it with a filename guess.
+        $declared = trim((string) $match[1]);
+        $languages = SubtitleLanguageMatcher::codes($declared);
 
-        return $languages === [] ? null : implode(', ', array_unique($languages));
+        return $languages === [] ? 'unspecified' : implode(', ', $languages);
     }
 
     private function extractImdbId(string $text): ?string

@@ -141,6 +141,23 @@ final class DksubsModerationApprovalTest extends TestCase
         self::assertSame(TorrentStatus::Pending, $torrent->fresh()->status);
     }
 
+    public function test_explicit_nfo_none_blocks_approval_even_when_confirmed(): void
+    {
+        $staff = User::factory()->create(['role_id' => \App\Models\Role::query()->where('slug', User::ROLE_MODERATOR)->firstOrFail()->id]);
+        $torrent = Torrent::factory()->create([
+            'status' => TorrentStatus::Pending->value, 'is_approved' => false,
+            'name' => '22.Example.SWESUBS.720p',
+        ]);
+        TorrentMetadata::query()->create(['torrent_id' => $torrent->id, 'subtitles' => 'none']);
+
+        $this->actingAs($staff)->postJson(route('api.moderation.uploads.approve', $torrent), [
+            'confirm_release_subtitles' => true,
+        ])->assertUnprocessable();
+
+        self::assertSame(TorrentStatus::Pending, $torrent->fresh()->status);
+        self::assertSame('none', $torrent->fresh()->metadata?->subtitles);
+    }
+
     public function test_dksubs_with_explicit_danish_subtitles_can_be_approved_without_confirmation(): void
     {
         $staff = User::factory()->create(['role_id' => \App\Models\Role::query()->where('slug', User::ROLE_MODERATOR)->firstOrFail()->id]);

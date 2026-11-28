@@ -7,6 +7,7 @@ namespace App\Actions\Torrents;
 use App\Enums\TorrentStatus;
 use App\Exceptions\InvalidTorrentStatusTransitionException;
 use App\Exceptions\UnverifiedTorrentSubtitleMetadataException;
+use App\Http\Resources\Support\TorrentMetadataView;
 use App\Jobs\EnrichTorrentExternalMetadata;
 use App\Jobs\MatchTorrentWatchPresets;
 use App\Models\Torrent;
@@ -37,13 +38,14 @@ final class PublishTorrentAction
         $hasGroupMarker = SubtitleLanguageMatcher::hasUnspecifiedGroupMarker((string) $torrent->name);
 
         if ($advertised !== [] || $hasGroupMarker) {
-            $metadata = $torrent->metadata()->first();
-            $primary = (string) ($metadata?->subtitle_language ?? '');
-            $subtitles = (string) ($metadata?->subtitles ?? '');
+            $metadata = TorrentMetadataView::forTorrent($torrent);
+            $primary = (string) ($metadata['subtitle_language'] ?? '');
+            $subtitles = (string) ($metadata['subtitles'] ?? '');
             $recorded = SubtitleLanguageMatcher::codes($primary.','.$subtitles);
+            $declaredLanguages = array_values(array_diff($recorded, ['none', 'unspecified', 'unknown', 'n/a', 'na']));
             $missing = array_values(array_diff($advertised, $recorded));
 
-            if ($hasGroupMarker && $recorded === []) {
+            if ($hasGroupMarker && $declaredLanguages === []) {
                 throw new UnverifiedTorrentSubtitleMetadataException(
                     'The release name advertises NORDICSUBS, SCANDISUBS or MULTISUBS without a specific recorded language list. Correct the metadata before approving.'
                 );

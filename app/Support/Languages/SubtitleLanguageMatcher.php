@@ -13,13 +13,13 @@ final class SubtitleLanguageMatcher
      * @var array<string, list<string>>
      */
     private const ALIASES = [
-        'da' => ['da', 'dk', 'danish', 'dansk'],
-        'sv' => ['sv', 'se', 'swedish', 'svensk'],
-        'no' => ['no', 'norwegian', 'norsk'],
+        'da' => ['da', 'dk', 'dan', 'danish', 'dansk'],
+        'sv' => ['sv', 'se', 'swe', 'swedish', 'svensk'],
+        'no' => ['no', 'nor', 'norwegian', 'norsk'],
         'nb' => ['nb', 'bokmal', 'bokmaal', 'norwegian bokmål'],
         'nn' => ['nn', 'nynorsk'],
-        'fi' => ['fi', 'finnish', 'suomi'],
-        'en' => ['en', 'english', 'engelsk'],
+        'fi' => ['fi', 'fin', 'finnish', 'suomi'],
+        'en' => ['en', 'eng', 'english', 'engelsk'],
         'de' => ['de', 'ger', 'german', 'deutsch'],
         'fr' => ['fr', 'fre', 'french', 'français'],
         'es' => ['es', 'spa', 'spanish', 'español'],

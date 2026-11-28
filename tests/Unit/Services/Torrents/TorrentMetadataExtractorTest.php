@@ -122,6 +122,23 @@ final class TorrentMetadataExtractorTest extends TestCase
         }
     }
 
+    public function test_explicit_nfo_subtitle_declarations_are_not_overwritten_by_filename_markers(): void
+    {
+        $payload = $this->samplePayload('22.Example.DKSUBS.SWESUBS.1080p');
+
+        $english = $this->extractor->extract($payload, 'Subtitles: English');
+        $this->assertSame('en', $english->subtitles);
+
+        $none = $this->extractor->extract($payload, 'Subtitles: None');
+        $this->assertSame('none', $none->subtitles);
+
+        $empty = $this->extractor->extract($payload, "Subtitles:\nVideo: 1080p");
+        $this->assertSame('unspecified', $empty->subtitles);
+
+        $unknown = $this->extractor->extract($payload, 'Subtitles: LanguageToBeVerified');
+        $this->assertSame('languagetobeverified', $unknown->subtitles);
+    }
+
     private function samplePayload(string $name): string
     {
         return app(BencodeService::class)->encode([

@@ -70,7 +70,7 @@
                             $subtitleMismatch = in_array('release_subtitles_mismatch', $review['issues'] ?? [], true);
                             $groupSubtitleMissing = in_array('unspecified_release_subtitles', $review['issues'] ?? [], true);
                             $advertisedSubtitles = \App\Support\Languages\SubtitleLanguageMatcher::releaseCodes((string) $torrent->name);
-                            $subtitleMetadataBlank = blank($torrent->metadata?->subtitle_language) && blank($torrent->metadata?->subtitles);
+                            $subtitleMetadataBlank = blank($metadata['subtitle_language'] ?? null) && blank($metadata['subtitles'] ?? null);
                             $hasNfo = is_string($metadata['nfo'] ?? null) && trim((string) $metadata['nfo']) !== '';
                             $hasDescription = trim((string) ($torrent->description ?? '')) !== '';
                             $statusLabel = ucfirst(str_replace('_', ' ', $torrent->status->value));
