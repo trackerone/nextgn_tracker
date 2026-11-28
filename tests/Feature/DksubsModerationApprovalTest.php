@@ -25,7 +25,7 @@ final class DksubsModerationApprovalTest extends TestCase
 
     public function test_moderation_requires_explicit_release_subtitle_confirmation_then_persists_metadata_before_publish(): void
     {
-        $staff = User::factory()->create(['role_id' => \App\Models\Role::query()->where('slug', User::ROLE_MODERATOR)->firstOrFail()->id]);
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
         $torrent = Torrent::factory()->create([
             'status' => TorrentStatus::Pending->value,
             'is_approved' => false,
@@ -62,7 +62,7 @@ final class DksubsModerationApprovalTest extends TestCase
 
     public function test_api_approval_rejects_inconsistent_subtitle_metadata_even_with_confirmation(): void
     {
-        $staff = User::factory()->create(['role_id' => \App\Models\Role::query()->where('slug', User::ROLE_MODERATOR)->firstOrFail()->id]);
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
         $torrent = Torrent::factory()->create([
             'status' => TorrentStatus::Pending->value, 'is_approved' => false,
             'name' => '22.Explicit.DKSUBS.Release',
@@ -84,7 +84,7 @@ final class DksubsModerationApprovalTest extends TestCase
 
     public function test_swedish_and_norwegian_markers_require_all_declared_languages(): void
     {
-        $staff = User::factory()->create(['role_id' => \App\Models\Role::query()->where('slug', User::ROLE_MODERATOR)->firstOrFail()->id]);
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
         $torrent = Torrent::factory()->create([
             'status' => TorrentStatus::Pending->value,
             'is_approved' => false,
@@ -103,7 +103,7 @@ final class DksubsModerationApprovalTest extends TestCase
 
     public function test_two_missing_release_languages_can_be_verified_and_saved_before_publish(): void
     {
-        $staff = User::factory()->create(['role_id' => \App\Models\Role::query()->where('slug', User::ROLE_MODERATOR)->firstOrFail()->id]);
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
         $torrent = Torrent::factory()->create([
             'status' => TorrentStatus::Pending->value, 'is_approved' => false,
             'name' => '22.Example.DKSUBS.SWESUBS.1080p',
@@ -127,7 +127,7 @@ final class DksubsModerationApprovalTest extends TestCase
 
     public function test_generic_multisubs_without_language_list_cannot_be_confirmed_as_a_specific_language(): void
     {
-        $staff = User::factory()->create(['role_id' => \App\Models\Role::query()->where('slug', User::ROLE_MODERATOR)->firstOrFail()->id]);
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
         $torrent = Torrent::factory()->create([
             'status' => TorrentStatus::Pending->value, 'is_approved' => false,
             'name' => '22.Example.MULTISUBS.1080p',
@@ -143,7 +143,7 @@ final class DksubsModerationApprovalTest extends TestCase
 
     public function test_explicit_nfo_none_blocks_approval_even_when_confirmed(): void
     {
-        $staff = User::factory()->create(['role_id' => \App\Models\Role::query()->where('slug', User::ROLE_MODERATOR)->firstOrFail()->id]);
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
         $torrent = Torrent::factory()->create([
             'status' => TorrentStatus::Pending->value, 'is_approved' => false,
             'name' => '22.Example.SWESUBS.720p',
@@ -160,7 +160,7 @@ final class DksubsModerationApprovalTest extends TestCase
 
     public function test_dksubs_with_explicit_danish_subtitles_can_be_approved_without_confirmation(): void
     {
-        $staff = User::factory()->create(['role_id' => \App\Models\Role::query()->where('slug', User::ROLE_MODERATOR)->firstOrFail()->id]);
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
         $torrent = Torrent::factory()->create([
             'status' => TorrentStatus::Pending->value,
             'is_approved' => false,
