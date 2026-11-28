@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Operations;
 
+use App\Services\Hnr\HnrSettings;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -14,6 +15,7 @@ final class OperationsProbe
         private readonly OperationsTelemetry $telemetry,
         private readonly OperationsHostMetrics $hostMetrics,
         private readonly OperationsBackupEvidence $backupEvidence,
+        private readonly HnrSettings $hnrSettings,
     ) {}
 
     /**
@@ -114,7 +116,17 @@ final class OperationsProbe
             'hnr:evaluate' => ['HnR review', 130],
             'ops:monitor' => ['Health snapshot', 15],
         ] as $jobKey => [$label, $staleMinutes]) {
-            $job = $jobStates[$jobKey] ?? null;
+            // Keep stable incident IDs while reading the authoritative
+            // enabled-review key. A disabled HnR policy needs no evaluator,
+            // and must not retain an obsolete stale-run incident.
+            if ($jobKey === 'hnr:evaluate' && $this->hnrSettings->enabled() === false) {
+                $checks[] = $this->check('job:hnr:evaluate', $label, 'healthy', 'HnR is disabled; review execution is not required.');
+
+                continue;
+            }
+
+            $telemetryKey = $jobKey === 'hnr:evaluate' ? 'hnr:evaluate.enabled' : $jobKey;
+            $job = $jobStates[$telemetryKey] ?? null;
             if ($job === null) {
                 $checks[] = $this->check('job:'.$jobKey, $label, 'unknown', 'No completed execution observed.');
 

@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\Hnr\HnrSettings;
+use App\Services\Operations\OperationsProbe;
 use App\Services\Operations\OperationsTelemetry;
 use App\Services\Settings\SiteSettingsRepository;
 use Illuminate\Console\Events\ScheduledTaskFinished;
@@ -88,6 +89,27 @@ final class HnrOperationsStatusTest extends TestCase
         Event::dispatch(new ScheduledTaskFinished($scheduled, 0.01));
 
         $this->assertDatabaseMissing('ops_job_status', ['job_key' => 'hnr:evaluate.enabled']);
+    }
+
+    public function test_operations_dashboard_reads_enabled_hnr_evaluation_and_keeps_incident_identity(): void
+    {
+        $telemetry = app(OperationsTelemetry::class);
+        $probe = app(OperationsProbe::class);
+        $initial = collect($probe->collect()['checks'])->keyBy('id');
+        $this->assertSame('healthy', $initial['job:hnr:evaluate']['status']);
+        $this->assertStringContainsString('disabled', $initial['job:hnr:evaluate']['details']);
+
+        app(SiteSettingsRepository::class)->set('hnr.enabled', true, 'bool');
+
+        // Pre-upgrade scheduler successes must not hide current review failure.
+        $telemetry->job('hnr:evaluate', 'succeeded');
+        $telemetry->job('hnr:evaluate.enabled', 'failed', null, 'Simulated evaluation failure');
+        $failed = collect($probe->collect()['checks'])->keyBy('id');
+        $this->assertSame('critical', $failed['job:hnr:evaluate']['status']);
+
+        $telemetry->job('hnr:evaluate.enabled', 'succeeded');
+        $recovered = collect($probe->collect()['checks'])->keyBy('id');
+        $this->assertSame('healthy', $recovered['job:hnr:evaluate']['status']);
     }
 
     public function test_hnr_status_is_not_visible_to_admin_or_regular_members(): void
