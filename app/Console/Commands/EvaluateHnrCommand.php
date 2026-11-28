@@ -15,7 +15,7 @@ use Throwable;
 
 final class EvaluateHnrCommand extends Command
 {
-    protected $signature = 'hnr:evaluate';
+    protected $signature = 'hnr:evaluate.enabled';
 
     protected $description = 'Review HnR obligations, warning expiry and reversible download restrictions.';
 
@@ -27,19 +27,19 @@ final class EvaluateHnrCommand extends Command
             return self::SUCCESS;
         }
         $started = microtime(true);
-        $telemetry->job('hnr:evaluate', 'started');
+        $telemetry->job('hnr:evaluate.enabled', 'started');
 
         try {
             User::query()->whereIn('id', HnrObligation::query()->select('user_id'))
                 ->orWhereIn('id', HnrAccount::query()->select('user_id'))
                 ->eachById(fn (User $user) => $hnr->evaluate($user));
         } catch (Throwable $exception) {
-            $telemetry->job('hnr:evaluate', 'failed', null, $exception->getMessage());
+            $telemetry->job('hnr:evaluate.enabled', 'failed', null, $exception->getMessage());
 
             throw $exception;
         }
 
-        $telemetry->job('hnr:evaluate', 'succeeded', (int) round((microtime(true) - $started) * 1000));
+        $telemetry->job('hnr:evaluate.enabled', 'succeeded', (int) round((microtime(true) - $started) * 1000));
         $this->info('HnR review completed.');
 
         return self::SUCCESS;

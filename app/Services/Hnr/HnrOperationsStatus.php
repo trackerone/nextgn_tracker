@@ -22,7 +22,9 @@ final class HnrOperationsStatus
     {
         $jobs = $this->telemetry->jobs();
         $scheduler = $jobs['scheduler.tick'] ?? [];
-        $review = $jobs['hnr:evaluate'] ?? [];
+        // Old scheduler telemetry for hnr:evaluate could record disabled
+        // zero-exit no-ops. Only the new enabled-run key is trusted.
+        $review = $jobs['hnr:evaluate.enabled'] ?? [];
 
         $schedulerAt = $this->timestamp($scheduler['last_success_at'] ?? null);
         $reviewAt = $this->timestamp($review['last_success_at'] ?? null);

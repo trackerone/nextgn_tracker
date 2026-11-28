@@ -42,7 +42,15 @@ final class HnrOperationsStatusTest extends TestCase
 
         $telemetry = app(OperationsTelemetry::class);
         $telemetry->job('scheduler.tick', 'succeeded');
-        $telemetry->job('hnr:evaluate', 'failed', null, 'Testing a failed evaluation');
+
+        // Historical scheduler telemetry must not be mistaken for a real
+        // enabled HnR review after upgrading the application.
+        $telemetry->job('hnr:evaluate', 'succeeded');
+        $this->get(route('sysop.hnr.edit'))
+            ->assertOk()
+            ->assertSeeText('No successful HnR evaluation recorded');
+
+        $telemetry->job('hnr:evaluate.enabled', 'failed', null, 'Testing a failed evaluation');
 
         $this->get(route('sysop.hnr.edit'))
             ->assertOk()
@@ -65,7 +73,7 @@ final class HnrOperationsStatusTest extends TestCase
     public function test_disabled_noop_does_not_claim_a_successful_hnr_review(): void
     {
         $this->artisan('hnr:evaluate')->assertSuccessful();
-        $this->assertDatabaseMissing('ops_job_status', ['job_key' => 'hnr:evaluate']);
+        $this->assertDatabaseMissing('ops_job_status', ['job_key' => 'hnr:evaluate.enabled']);
     }
 
     public function test_scheduler_success_events_do_not_mark_disabled_hnr_noops_as_completed_evaluations(): void
@@ -79,7 +87,7 @@ final class HnrOperationsStatusTest extends TestCase
         $this->artisan('hnr:evaluate')->assertSuccessful();
         Event::dispatch(new ScheduledTaskFinished($scheduled, 0.01));
 
-        $this->assertDatabaseMissing('ops_job_status', ['job_key' => 'hnr:evaluate']);
+        $this->assertDatabaseMissing('ops_job_status', ['job_key' => 'hnr:evaluate.enabled']);
     }
 
     public function test_hnr_status_is_not_visible_to_admin_or_regular_members(): void
