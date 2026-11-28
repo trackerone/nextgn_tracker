@@ -110,7 +110,17 @@ final class BrowseRssHandoffTest extends TestCase
             'category' => $category->id,
             'year' => 2014,
         ]);
-        $savedPage->assertSee(e($expectedPresetUrl), false);
+        $document = new \DOMDocument;
+        @$document->loadHTML((string) $savedPage->getContent());
+        $links = (new \DOMXPath($document))->query('//a[contains(text(), "Create RSS preset")]');
+        self::assertNotFalse($links);
+        self::assertSame(1, $links->length);
+        $href = (string) $links->item(0)?->attributes?->getNamedItem('href')?->nodeValue;
+        self::assertSame(route('account.rss.presets.create'), strtok($href, '?'));
+        parse_str((string) parse_url($href, PHP_URL_QUERY), $savedCriteria);
+        self::assertSame('22 jump rg:NTB', $savedCriteria['q'] ?? null);
+        self::assertSame('2014', $savedCriteria['year'] ?? null);
+        self::assertSame((string) $category->id, $savedCriteria['category'] ?? null);
 
         $this->get($expectedPresetUrl)->assertOk()->assertSee('value="2014"', false);
 
