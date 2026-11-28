@@ -120,6 +120,9 @@ final class TorrentMetadataExtractorTest extends TestCase
         $this->assertSame('en', $legacy->audioLanguage);
         $this->assertSame('da, fi, no, sv', $legacy->subtitles);
 
+        $undotted = $this->extractor->extract($this->samplePayload($release), 'Subtitles: DAN FIN NOR SWE');
+        $this->assertSame('da, fi, no, sv', $undotted->subtitles);
+
         foreach (['NORDICSUBS', 'SCANDISUBS', 'MULTISUBS', 'NOTSWESUBSOTHER'] as $token) {
             $unknown = $this->extractor->extract($this->samplePayload('22.Example.'.$token.'.1080p'));
             $this->assertNull($unknown->subtitles);
