@@ -56,7 +56,7 @@
     }
 }
 
-.nextgn-browse-page .nextgn-results-table td[data-label="Actions"] a {
+.nextgn-browse-page .nextgn-results-table td[data-label="Download"] a {
     white-space: nowrap;
     overflow-wrap: normal;
 }
