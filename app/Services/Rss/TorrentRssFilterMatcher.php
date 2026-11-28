@@ -91,6 +91,12 @@ final class TorrentRssFilterMatcher
         $normalizedNeedle = trim(preg_replace('/[ ._-]+/u', ' ', $needle) ?? $needle);
         $normalizedHaystack = trim(preg_replace('/[ ._-]+/u', ' ', $haystack) ?? $haystack);
 
+        if ($normalizedNeedle === '') {
+            // A search such as "--" must not turn into an empty needle and
+            // accidentally return the entire feed.
+            return str_contains($haystack, $needle);
+        }
+
         return str_contains($normalizedHaystack, $normalizedNeedle);
     }
 

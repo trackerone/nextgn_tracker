@@ -165,6 +165,30 @@ final class BrowseRssHandoffTest extends TestCase
         $feed->assertOk()->assertSee($match->name)->assertDontSee($miss->name);
     }
 
+    public function test_rss_separator_only_queries_do_not_match_every_release(): void
+    {
+        $member = User::factory()->create();
+        $member->rotateRssToken();
+        UserStat::query()->create([
+            'user_id' => $member->id,
+            'uploaded_bytes' => 1_000_000,
+            'downloaded_bytes' => 1,
+        ]);
+
+        $match = Torrent::factory()->create(['name' => 'Special -- Release']);
+        $unrelated = Torrent::factory()->create(['name' => 'Ordinary Release']);
+
+        $this->get(route('rss.feed', [
+            'token' => $member->rss_token,
+            'q' => '--',
+        ]))->assertOk()->assertSee($match->name)->assertDontSee($unrelated->name);
+
+        $this->get(route('rss.feed', [
+            'token' => $member->rss_token,
+            'q' => '...',
+        ]))->assertOk()->assertDontSee($unrelated->name);
+    }
+
     public function test_rss_preset_handoff_is_hidden_when_rss_permission_is_revoked(): void
     {
         $member = User::factory()->create();
