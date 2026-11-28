@@ -122,7 +122,7 @@ final class TorrentBrowseTest extends TestCase
         $response = $this->actingAs($user)->get(route('torrents.index', ['grouped' => '0']));
 
         $response->assertOk();
-        $response->assertSee('Scrollable torrent results table');
+        $response->assertSee('aria-label="Torrent results"', false);
         $response->assertSeeText('Size');
         $response->assertSeeText('Seed');
         $response->assertSeeText('Leech');
