@@ -146,6 +146,7 @@ final class HomeVisibilityAndPermissionsTest extends TestCase
     {
         $member = User::factory()->create();
         $release = Torrent::factory()->create(['name' => 'Focused Home Visible Release']);
+        \App\Models\TorrentMetadata::query()->create(['torrent_id' => $release->id, 'year' => 2014]);
 
         $response = $this->actingAs($member)->get(route('home'))->assertOk();
         $response->assertSee('Find your next release')
@@ -153,6 +154,7 @@ final class HomeVisibilityAndPermissionsTest extends TestCase
             ->assertSee('method="GET"', false)
             ->assertSee('action="'.route('torrents.index').'"', false)
             ->assertSee($release->name)
+            ->assertSee('2014')
             ->assertDontSee('Tracker quick start')
             ->assertDontSee('Forum pulse')
             ->assertDontSee('Private messages')

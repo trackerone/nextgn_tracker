@@ -18,6 +18,7 @@ Keep community activity on Forum, private messages in Messages, ratio/classes in
 ## Safety and regression checks
 
 - Uses the existing server-side `torrent.browse` gate and `Torrent::visible()` query. A denied user sees neither search nor torrent titles.
+- Uses `TorrentMetadataView::mapByTorrentId()` for the release year; Home does not bypass the canonical metadata read boundary.
 - Search uses existing `GET /torrents?q=...` validation and authorization, not a second search implementation.
 - Removes forum and conversation queries from Home; these are still accessible through the existing permission-protected routes.
 - Existing account and header statistics are unchanged; the duplicated Home ratio card is removed.

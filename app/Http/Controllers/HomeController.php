@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\Support\TorrentMetadataView;
 use App\Models\Torrent;
 use App\Services\PermissionService;
 use App\Services\Torrents\TorrentFollowNavigationBadge;
@@ -28,6 +29,8 @@ final class HomeController extends Controller
                 ->orderByDesc('published_at')->orderByDesc('created_at')->limit(6)->get()
             : collect();
 
+        $recentMetadata = $canBrowse ? TorrentMetadataView::mapByTorrentId($recentTorrents) : [];
+
         $myOpenUploads = $canUpload
             ? Torrent::query()->where('user_id', $user->getKey())->pending()->count()
             : 0;
@@ -39,6 +42,7 @@ final class HomeController extends Controller
         return view('home', [
             'canBrowse' => $canBrowse,
             'recentTorrents' => $recentTorrents,
+            'recentMetadata' => $recentMetadata,
             'followNewCount' => $canBrowse ? $followBadge->unseenCountFor($user) : 0,
             'myOpenUploads' => $myOpenUploads,
             'pendingModerationCount' => $pendingModerationCount,

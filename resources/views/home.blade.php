@@ -69,8 +69,8 @@
                             <h3 class="break-words text-sm font-semibold leading-5 text-white">{{ $torrent->name }}</h3>
                             <p class="mt-1 text-xs text-slate-400">
                                 {{ $torrent->category?->name ?? 'Uncategorized' }}
-                                @if ($torrent->metadata?->year)
-                                    · {{ $torrent->metadata->year }}
+                                @if (($recentMetadata[(int) $torrent->id]['year'] ?? null) !== null)
+                                    · {{ $recentMetadata[(int) $torrent->id]['year'] }}
                                 @endif
                                 · {{ \Illuminate\Support\Number::fileSize((int) $torrent->size_bytes) }}
                             </p>
