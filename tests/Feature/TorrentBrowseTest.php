@@ -122,7 +122,7 @@ final class TorrentBrowseTest extends TestCase
         $response = $this->actingAs($user)->get(route('torrents.index', ['grouped' => '0']));
 
         $response->assertOk();
-        $response->assertSee('Scrollable torrent results table');
+        $response->assertSee('aria-label="Torrent results"', false);
         $response->assertSeeText('Size');
         $response->assertSeeText('Seed');
         $response->assertSeeText('Leech');
@@ -760,5 +760,35 @@ final class TorrentBrowseTest extends TestCase
         $response->assertOk();
         $response->assertSee($approved->name);
         $response->assertDontSee($pending->name);
+    }
+
+    public function test_browse_rows_have_labels_and_layout_rules_for_non_scrolling_responsive_cards(): void
+    {
+        $member = User::factory()->create();
+        $torrent = Torrent::factory()->create(['name' => 'Responsive Browse Release']);
+
+        foreach (['1', '0'] as $grouped) {
+            $page = $this->actingAs($member)->get(route('torrents.index', ['grouped' => $grouped]))
+                ->assertOk();
+
+            $page->assertSee($torrent->name)
+                ->assertSee('class="nextgn-results-table', false)
+                ->assertSee('nextgn-results-viewport', false)
+                ->assertSee('data-label="Size"', false)
+                ->assertSee('data-label="Seed"', false)
+                ->assertSee('data-label="Leech"', false)
+                ->assertSee('data-label="Snatches"', false)
+                ->assertSee('data-label="Added"', false)
+                ->assertSee('data-label="Download"', false);
+        }
+
+        $css = (string) file_get_contents(public_path('css/nextgn-browse.css'));
+        $this->assertStringContainsString('@media (max-width: 1199px)', $css);
+        $this->assertDoesNotMatchRegularExpression('/^\\s*\\/\\//m', $css);
+        $this->assertStringContainsString('.nextgn-results-viewport', $css);
+        $this->assertStringContainsString('overflow-x: visible;', $css);
+        $this->assertStringContainsString('grid-template-columns: repeat(2, minmax(0, 1fr))', $css);
+        $this->assertStringContainsString('content: attr(data-label)', $css);
+        $this->assertStringContainsString('td[colspan]', $css);
     }
 }

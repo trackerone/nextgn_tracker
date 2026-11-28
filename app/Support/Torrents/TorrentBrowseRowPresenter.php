@@ -10,6 +10,9 @@ use Illuminate\Support\Collection;
 final class TorrentBrowseRowPresenter
 {
     /**
+     * Shared row projection for grouped and flat Browse layouts; mobile styling
+     * must reuse these values instead of creating another metadata path.
+     *
      * @param  Collection<int, Torrent>  $torrents
      * @param  array<int, array<string, int|string|null>>  $metadataByTorrentId
      * @param  array<int, array<string, mixed>>  $qualityByTorrentId
