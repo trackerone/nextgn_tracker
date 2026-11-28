@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\HnrAccount;
 use App\Models\HnrObligation;
 use App\Models\User;
+use App\Services\Hnr\HnrOperationsStatus;
 use App\Services\Hnr\HnrService;
 use App\Services\Hnr\HnrSettings;
 use App\Services\Logging\AuditLogger;
@@ -19,10 +20,13 @@ use Illuminate\Support\Facades\DB;
 
 final class HnrSettingsController extends Controller
 {
-    public function edit(HnrSettings $settings): Response
+    public function edit(HnrSettings $settings, HnrOperationsStatus $operationsStatus): Response
     {
+        $rules = $settings->values();
+
         return response()->view('hnr.settings', [
-            'rules' => $settings->values(),
+            'rules' => $rules,
+            'operations' => $operationsStatus->inspect((bool) $rules['enabled']),
             'cases' => HnrObligation::query()->whereNull('fulfilled_at')->whereNull('waived_at')->with(['torrent', 'user'])->latest()->paginate(15),
             'accounts' => HnrAccount::query()->where('warnings', '>', 0)->with('user')->latest()->limit(50)->get(),
         ])->header('Cache-Control', 'private, no-store');
@@ -48,7 +52,7 @@ final class HnrSettingsController extends Controller
                 $type = is_bool($default) ? 'bool' : (is_float($default) ? 'float' : 'int');
                 $repository->set('hnr.'.$key, $data[$key], $type);
             }
-            if (! $previous['enabled'] && (bool) $data['enabled']) {
+            if ($previous['enabled'] === false && (bool) $data['enabled']) {
                 HnrObligation::query()->whereNull('fulfilled_at')->whereNull('waived_at')->update(['last_seen_at' => now(), 'last_counted_at' => now()]);
                 HnrAccount::query()->where('warnings', '>', 0)->update(['next_warning_at' => now()->addDays((int) $data['warning_interval_days'])]);
             }

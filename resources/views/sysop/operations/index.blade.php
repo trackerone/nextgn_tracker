@@ -119,7 +119,7 @@
         <h2 class="text-lg font-semibold text-white">Jobs and scheduler heartbeat</h2>
         <p class="mt-1 text-sm text-slate-400">A scheduled definition is not proof of successful execution. Only observed events are shown below.</p>
         <div class="mt-3 space-y-2">
-            @foreach (['scheduler.tick' => 'Scheduler tick', 'tracker:prune-ghost-peers' => 'Ghost peer cleanup', 'hnr:evaluate' => 'HnR evaluation', 'ops:monitor' => 'Health snapshot'] as $key => $label)
+            @foreach (['scheduler.tick' => 'Scheduler tick', 'tracker:prune-ghost-peers' => 'Ghost peer cleanup', 'hnr:evaluate.enabled' => 'HnR evaluation', 'ops:monitor' => 'Health snapshot'] as $key => $label)
                 @php $job = $live['jobs'][$key] ?? null; @endphp
                 <div class="min-w-0 rounded-xl border border-slate-700 p-3 text-sm">
                     <div class="flex flex-wrap items-center justify-between gap-2">
