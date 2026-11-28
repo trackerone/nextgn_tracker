@@ -60,6 +60,7 @@ final class AccountRssPresetRequest extends FormRequest
             'subtitle_language' => ['nullable', 'string', 'max:32', 'regex:'.self::LANGUAGE_PATTERN],
             'subtitles' => ['nullable', 'string', 'max:255', 'regex:'.self::LANGUAGE_PATTERN],
             'freeleech' => ['nullable', 'boolean'],
+            'year' => ['nullable', 'integer', 'min:1900', 'max:2100'],
             'category' => ['nullable', 'integer', 'exists:categories,id'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ];

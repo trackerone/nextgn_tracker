@@ -86,7 +86,18 @@ final class TorrentRssFilterMatcher
             (string) ($metadata['release_group'] ?? ''),
         ])));
 
-        return str_contains($haystack, $needle);
+        // Browse treats dots, underscores and dashes as release-name
+        // separators; a matching Browse query must not silently empty RSS.
+        $normalizedNeedle = trim(preg_replace('/[ ._-]+/u', ' ', $needle) ?? $needle);
+        $normalizedHaystack = trim(preg_replace('/[ ._-]+/u', ' ', $haystack) ?? $haystack);
+
+        if ($normalizedNeedle === '') {
+            // A search such as "--" must not turn into an empty needle and
+            // accidentally return the entire feed.
+            return str_contains($haystack, $needle);
+        }
+
+        return str_contains($normalizedHaystack, $normalizedNeedle);
     }
 
     private function languageFieldMatches(string $metadataValue, string $filterValue): bool

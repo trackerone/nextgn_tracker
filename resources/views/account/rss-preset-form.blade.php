@@ -16,6 +16,7 @@
             'subtitle_language',
             'subtitles',
             'freeleech',
+            'year',
         ]);
         $filters = $preset?->filters ?? $queryFilters;
         $value = static fn (string $key, mixed $default = '') => old($key, $filters[$key] ?? $default);
@@ -49,6 +50,7 @@
 
                 @foreach ([
                     'q' => 'Search text',
+                    'year' => 'Year',
                     'type' => 'Type',
                     'resolution' => 'Resolution',
                     'source' => 'Source',
@@ -62,7 +64,7 @@
                 ] as $field => $label)
                     <div>
                         <label for="{{ $field }}" class="block text-sm font-medium text-slate-300">{{ $label }}</label>
-                        <input id="{{ $field }}" name="{{ $field }}" value="{{ $value($field) }}" @if ($field === 'q') placeholder="Try: source:web-dl res:1080p rg:<release-group> sub:<language>" @endif class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500">
+                        <input id="{{ $field }}" name="{{ $field }}" value="{{ $value($field) }}" type="{{ $field === 'year' ? 'number' : 'text' }}" @if ($field === 'year') min="1900" max="2100" @endif @if ($field === 'q') placeholder="Try: source:web-dl res:1080p rg:<release-group> sub:<language>" @endif class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500">
                         @if ($field === 'q')
                             <p class="mt-1 text-xs text-slate-500">@include('partials.search-alias-guidance')</p>
                         @endif

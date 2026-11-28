@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Rss;
 
+use App\Support\Torrents\TorrentSearchExpression;
+
 final class RssFeedFilterNormalizer
 {
     public const MAX_LIMIT = 100;
@@ -54,9 +56,28 @@ final class RssFeedFilterNormalizer
             $normalized[$key] = is_scalar($value) ? trim((string) $value) : '';
         }
 
+        // A Browse saved view can retain search aliases inside q. Interpret
+        // those aliases exactly once before creating raw or saved RSS feeds.
+        $expression = TorrentSearchExpression::fromQuery($normalized['q']);
+        $normalized['q'] = $expression->text;
+
+        foreach ([
+            'release_group' => $expression->releaseGroup,
+            'source' => $expression->source,
+            'resolution' => $expression->resolution,
+            'language' => $expression->language,
+            'audio_language' => $expression->audioLanguage,
+            'subtitle_language' => $expression->subtitleLanguage,
+        ] as $key => $value) {
+            if ($normalized[$key] === '' && $value !== null) {
+                $normalized[$key] = $value;
+            }
+        }
+
         $freeleech = $safe['freeleech'] ?? null;
         $category = $safe['category'] ?? null;
         $limit = $safe['limit'] ?? self::DEFAULT_LIMIT;
+        $year = filled($safe['year'] ?? null) ? (int) $safe['year'] : $expression->year;
 
         return [
             'q' => $normalized['q'],
@@ -69,7 +90,7 @@ final class RssFeedFilterNormalizer
             'subtitle_language' => $normalized['subtitle_language'],
             'subtitles' => $normalized['subtitles'],
             'freeleech' => $freeleech === null || $freeleech === '' ? null : filter_var($freeleech, FILTER_VALIDATE_BOOLEAN),
-            'year' => filled($safe['year'] ?? null) ? (int) $safe['year'] : null,
+            'year' => $year,
             'category' => $category === null || $category === '' ? null : (int) $category,
             'limit' => min(self::MAX_LIMIT, max(1, (int) $limit)),
         ];
