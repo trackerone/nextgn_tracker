@@ -52,7 +52,7 @@ final class HnrSettingsController extends Controller
                 $type = is_bool($default) ? 'bool' : (is_float($default) ? 'float' : 'int');
                 $repository->set('hnr.'.$key, $data[$key], $type);
             }
-            if (! $previous['enabled'] && (bool) $data['enabled']) {
+            if ($previous['enabled'] === false && (bool) $data['enabled']) {
                 HnrObligation::query()->whereNull('fulfilled_at')->whereNull('waived_at')->update(['last_seen_at' => now(), 'last_counted_at' => now()]);
                 HnrAccount::query()->where('warnings', '>', 0)->update(['next_warning_at' => now()->addDays((int) $data['warning_interval_days'])]);
             }

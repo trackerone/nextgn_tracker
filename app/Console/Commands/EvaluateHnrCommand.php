@@ -10,8 +10,8 @@ use App\Models\User;
 use App\Services\Hnr\HnrService;
 use App\Services\Hnr\HnrSettings;
 use App\Services\Operations\OperationsTelemetry;
-use Throwable;
 use Illuminate\Console\Command;
+use Throwable;
 
 final class EvaluateHnrCommand extends Command
 {
@@ -21,7 +21,7 @@ final class EvaluateHnrCommand extends Command
 
     public function handle(HnrService $hnr, HnrSettings $settings, OperationsTelemetry $telemetry): int
     {
-        if (! $settings->enabled()) {
+        if ($settings->enabled() === false) {
             $this->info('HnR is disabled. No accounts changed.');
 
             return self::SUCCESS;
