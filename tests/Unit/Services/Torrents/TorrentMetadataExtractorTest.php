@@ -91,7 +91,7 @@ final class TorrentMetadataExtractorTest extends TestCase
         $this->assertSame('tt7654321', $metadata->imdbId);
     }
 
-    public function test_release_name_dksubs_populates_canonical_subtitle_hint(): void
+    public function test_release_name_subtitle_markers_populate_canonical_metadata_hints(): void
     {
         $release = '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL';
         $extracted = $this->extractor->extract($this->samplePayload($release));

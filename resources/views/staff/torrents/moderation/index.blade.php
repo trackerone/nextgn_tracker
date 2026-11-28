@@ -67,7 +67,9 @@
                             $releaseAdvice = $releaseAdviceByTorrent[$torrent->id] ?? [];
                             $metadataBadges = $metadataBadgesByTorrent[$torrent->id] ?? [];
                             $review = $moderationMetadataReview[$torrent->id] ?? ['needs_review' => false, 'labels' => []];
-                            $subtitleMismatch = in_array('dksubs_subtitle_mismatch', $review['issues'] ?? [], true);
+                            $subtitleMismatch = in_array('release_subtitles_mismatch', $review['issues'] ?? [], true);
+                            $groupSubtitleMissing = in_array('unspecified_release_subtitles', $review['issues'] ?? [], true);
+                            $advertisedSubtitles = \App\Support\Languages\SubtitleLanguageMatcher::releaseCodes((string) $torrent->name);
                             $subtitleMetadataBlank = blank($torrent->metadata?->subtitle_language) && blank($torrent->metadata?->subtitles);
                             $hasNfo = is_string($metadata['nfo'] ?? null) && trim((string) $metadata['nfo']) !== '';
                             $hasDescription = trim((string) ($torrent->description ?? '')) !== '';
@@ -148,14 +150,16 @@
                                     @can('publish', $torrent)
                                     <form method="POST" action="{{ route('staff.torrents.approve', $torrent) }}" data-submit-label="Publishing…">
                                         @csrf
-                                        @if ($subtitleMismatch && $subtitleMetadataBlank)
+                                        @if ($subtitleMismatch && $subtitleMetadataBlank && ! $groupSubtitleMissing)
                                             <label class="flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-100">
-                                                <input type="checkbox" name="confirm_danish_subtitles" value="1" required class="mt-0.5">
-                                                I verified Danish subtitles. Save DA in metadata before publishing.
+                                                <input type="checkbox" name="confirm_release_subtitles" value="1" required class="mt-0.5">
+                                                I verified the advertised subtitles ({{ implode(', ', $advertisedSubtitles) }}). Save them in metadata before publishing.
                                             </label>
                                         @endif
-                                        @if ($subtitleMismatch && ! $subtitleMetadataBlank)
-                                            <p class="text-xs text-rose-200">Subtitle metadata conflicts with DKSUBS. Reject for correction before publishing.</p>
+                                        @if ($groupSubtitleMissing)
+                                            <p class="text-xs text-rose-200">Group subtitle label is ambiguous. Reject for a verified language list.</p>
+                                        @elseif ($subtitleMismatch && ! $subtitleMetadataBlank)
+                                            <p class="text-xs text-rose-200">Subtitle metadata conflicts with the advertised languages. Reject for correction before publishing.</p>
                                         @else
                                             <button type="submit" class="w-full rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-300">Approve and publish</button>
                                         @endif

@@ -22,7 +22,7 @@ final class PublishTorrentAction
         private readonly ExternalMetadataConfig $metadataConfig,
     ) {}
 
-    public function execute(Torrent $torrent, User $moderator, bool $confirmDanishSubtitles = false): Torrent
+    public function execute(Torrent $torrent, User $moderator, bool $confirmReleaseSubtitles = false): Torrent
     {
         if (! $torrent->status->isModeratable()) {
             throw InvalidTorrentStatusTransitionException::fromStatus(
@@ -31,29 +31,39 @@ final class PublishTorrentAction
             );
         }
 
-        // DKSUBS is a review cue, never permission to silently alter a
-        // published torrent's metadata or invent subtitles during RSS reads.
-        if (SubtitleLanguageMatcher::hasDanishMarker((string) $torrent->name)) {
+        // Filename markers are hints. Publication requires canonical metadata
+        // and never silently invents language labels during RSS or Browse.
+        $advertised = SubtitleLanguageMatcher::releaseCodes((string) $torrent->name);
+        $hasGroupMarker = SubtitleLanguageMatcher::hasUnspecifiedGroupMarker((string) $torrent->name);
+
+        if ($advertised !== [] || $hasGroupMarker) {
             $metadata = $torrent->metadata()->first();
             $primary = (string) ($metadata?->subtitle_language ?? '');
             $subtitles = (string) ($metadata?->subtitles ?? '');
+            $recorded = SubtitleLanguageMatcher::codes($primary.','.$subtitles);
+            $missing = array_values(array_diff($advertised, $recorded));
 
-            if (! SubtitleLanguageMatcher::matches('da', $primary.','.$subtitles)) {
-                if (trim($primary) !== '' || trim($subtitles) !== '') {
+            if ($hasGroupMarker && $recorded === []) {
+                throw new UnverifiedTorrentSubtitleMetadataException(
+                    'The release name advertises NORDICSUBS, SCANDISUBS or MULTISUBS without a specific recorded language list. Correct the metadata before approving.'
+                );
+            }
+
+            if ($missing !== []) {
+                if ($recorded !== []) {
                     throw new UnverifiedTorrentSubtitleMetadataException(
-                        'The release name says DKSUBS but the registered subtitle metadata does not include Danish. Resolve the conflict before approving.'
+                        'The release name advertises subtitle languages absent from the recorded metadata: '.implode(', ', $missing).'. Correct the metadata before approving.'
                     );
                 }
 
-                if (! $confirmDanishSubtitles) {
+                if (! $confirmReleaseSubtitles) {
                     throw new UnverifiedTorrentSubtitleMetadataException(
-                        'The release name says DKSUBS but subtitle metadata is empty. Verify Danish subtitles and explicitly confirm before approving.'
+                        'The release name advertises subtitles ('.implode(', ', $advertised).') but subtitle metadata is empty. Verify all listed languages and explicitly confirm before approving.'
                     );
                 }
 
-                // Authorized moderator explicitly verified the subtitle claim.
-                // Persist a canonical value before publishing and notifying.
-                $torrent->metadata()->updateOrCreate([], ['subtitles' => 'da']);
+                // Moderator verified every language advertised in the filename.
+                $torrent->metadata()->updateOrCreate([], ['subtitles' => implode(', ', $advertised)]);
             }
         }
 

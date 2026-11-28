@@ -23,7 +23,7 @@ final class DksubsModerationApprovalTest extends TestCase
         $this->seed(RoleSeeder::class);
     }
 
-    public function test_moderation_requires_explicit_danish_confirmation_then_persists_metadata_before_publish(): void
+    public function test_moderation_requires_explicit_release_subtitle_confirmation_then_persists_metadata_before_publish(): void
     {
         $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
         $torrent = Torrent::factory()->create([
@@ -37,8 +37,8 @@ final class DksubsModerationApprovalTest extends TestCase
         ]);
 
         $this->actingAs($staff)->get(route('staff.torrents.moderation.index'))
-            ->assertOk()->assertSee('DKSUBS in release name but Danish subtitles missing from metadata')
-            ->assertSee('name="confirm_danish_subtitles"', false);
+            ->assertOk()->assertSee('Release subtitle languages missing or conflicting with metadata')
+            ->assertSee('name="confirm_release_subtitles"', false);
 
         $this->post(route('staff.torrents.approve', $torrent))
             ->assertRedirect(route('staff.torrents.moderation.index'))
@@ -48,7 +48,7 @@ final class DksubsModerationApprovalTest extends TestCase
         self::assertSame(TorrentStatus::Pending, $torrent->status);
         self::assertNull($torrent->metadata?->subtitles);
 
-        $this->post(route('staff.torrents.approve', $torrent), ['confirm_danish_subtitles' => '1'])
+        $this->post(route('staff.torrents.approve', $torrent), ['confirm_release_subtitles' => '1'])
             ->assertRedirect(route('staff.torrents.moderation.index'));
 
         $torrent->refresh();
@@ -71,15 +71,15 @@ final class DksubsModerationApprovalTest extends TestCase
 
         $this->actingAs($staff)->postJson(route('api.moderation.uploads.approve', $torrent))
             ->assertUnprocessable()
-            ->assertJsonFragment(['message' => 'The release name says DKSUBS but the registered subtitle metadata does not include Danish. Resolve the conflict before approving.']);
+            ->assertJsonFragment(['message' => 'The release name advertises subtitle languages absent from the recorded metadata: da. Correct the metadata before approving.']);
 
-        $this->postJson(route('api.moderation.uploads.approve', $torrent), ['confirm_danish_subtitles' => true])
+        $this->postJson(route('api.moderation.uploads.approve', $torrent), ['confirm_release_subtitles' => true])
             ->assertUnprocessable();
 
         self::assertSame(TorrentStatus::Pending, $torrent->fresh()->status);
 
         $this->get(route('staff.torrents.moderation.index'))->assertOk()
-            ->assertSee('Subtitle metadata conflicts with DKSUBS.');
+            ->assertSee('Subtitle metadata conflicts with the advertised languages.');
     }
 
     public function test_dksubs_with_explicit_danish_subtitles_can_be_approved_without_confirmation(): void

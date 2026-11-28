@@ -55,13 +55,13 @@ final class TorrentModerationMetadataReviewTest extends TestCase
         $this->assertContains('missing_year', $review['issues']);
     }
 
-    public function test_dksubs_without_confirmed_danish_subtitles_is_flagged_for_moderation(): void
+    public function test_named_release_subtitles_without_matching_metadata_are_flagged_for_moderation(): void
     {
         $metadata = ['type' => 'movie', 'resolution' => '720p', 'source' => 'BLURAY', 'year' => 2014];
         $bad = TorrentModerationMetadataReview::evaluate($metadata, '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL');
         $this->assertTrue($bad['needs_review']);
-        $this->assertContains('dksubs_subtitle_mismatch', $bad['issues']);
-        $this->assertContains('DKSUBS in release name but Danish subtitles missing from metadata', $bad['labels']);
+        $this->assertContains('release_subtitles_mismatch', $bad['issues']);
+        $this->assertContains('Release subtitle languages missing or conflicting with metadata', $bad['labels']);
 
         foreach (['da', 'Danish', 'da,se,no'] as $subtitles) {
             $good = TorrentModerationMetadataReview::evaluate($metadata + ['subtitles' => $subtitles], '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL');

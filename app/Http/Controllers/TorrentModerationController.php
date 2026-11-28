@@ -129,7 +129,7 @@ class TorrentModerationController extends Controller
         $user = $request->user();
 
         try {
-            $this->publishTorrentAction->execute($torrent, $user, $request->boolean('confirm_danish_subtitles'));
+            $this->publishTorrentAction->execute($torrent, $user, $request->boolean('confirm_release_subtitles'));
         } catch (UnverifiedTorrentSubtitleMetadataException $exception) {
             return redirect()
                 ->route('staff.torrents.moderation.index')

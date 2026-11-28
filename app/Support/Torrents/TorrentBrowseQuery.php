@@ -173,8 +173,6 @@ final class TorrentBrowseQuery
                         }
                     });
                 });
-
-
             }
         });
     }

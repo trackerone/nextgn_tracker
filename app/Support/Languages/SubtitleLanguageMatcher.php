@@ -68,9 +68,54 @@ final class SubtitleLanguageMatcher
         return array_intersect(self::codes($requested), self::codes($available)) !== [];
     }
 
-    /** DKSUBS explicitly signals Danish subtitles, not additional languages. */
-    public static function hasDanishMarker(string $releaseName): bool
+    /**
+     * Release-name subtitle markers with a specific language meaning.
+     * Do not infer languages from generic group labels such as NORDICSUBS.
+     *
+     * @var array<string, list<string>>
+     */
+    private const RELEASE_MARKERS = [
+        'da' => ['DK', 'DA', 'DAN', 'DANISH'],
+        'sv' => ['SWE', 'SV', 'SE', 'SWEDISH'],
+        'no' => ['NOR', 'NO', 'NORSK', 'NORWEGIAN'],
+        'fi' => ['FIN', 'FI', 'FINNISH'],
+        'en' => ['ENG', 'EN', 'ENGLISH'],
+        'de' => ['GER', 'DE', 'GERMAN'],
+        'fr' => ['FRE', 'FR', 'FRENCH'],
+        'es' => ['SPA', 'ES', 'SPANISH'],
+        'nl' => ['DUT', 'NL', 'DUTCH'],
+        'pl' => ['POL', 'PL', 'POLISH'],
+        'pt' => ['POR', 'PT', 'PORTUGUESE'],
+    ];
+
+    /**
+     * Parse distinct, delimited release markers like DKSUBS, SWE.SUBS,
+     * NORSUBS and FIN-SUBS. A release can advertise multiple languages.
+     *
+     * @return list<string>
+     */
+    public static function releaseCodes(string $releaseName): array
     {
-        return preg_match('/(?:^|[._\-\s])DKSUBS(?:$|[._\-\s])/iu', $releaseName) === 1;
+        $codes = [];
+
+        foreach (self::RELEASE_MARKERS as $code => $prefixes) {
+            foreach ($prefixes as $prefix) {
+                $marker = preg_quote($prefix, '/');
+
+                if (preg_match('/(?:^|[._\\-\\s])'.$marker.'[._\\-\\s]?SUBS(?:$|[._\\-\\s])/iu', $releaseName) === 1) {
+                    $codes[] = $code;
+
+                    break;
+                }
+            }
+        }
+
+        return $codes;
+    }
+
+    /** Generic group labels cannot safely expand into individual languages. */
+    public static function hasUnspecifiedGroupMarker(string $releaseName): bool
+    {
+        return preg_match('/(?:^|[._\\-\\s])(?:NORDIC|SCANDI|MULTI)[._\\-\\s]?SUBS(?:$|[._\\-\\s])/iu', $releaseName) === 1;
     }
 }

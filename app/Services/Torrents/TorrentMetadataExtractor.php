@@ -31,8 +31,8 @@ final class TorrentMetadataExtractor
         $normalizedNfo = $this->normalizeNfo($rawNfo);
         $titleFromName = $this->extractTitleFromReleaseName($infoName);
         $year = $this->extractYear($normalizedNfo) ?? $this->extractYear($infoName);
-        $releaseSubtitles = $infoName !== null && SubtitleLanguageMatcher::hasDanishMarker($infoName)
-            ? 'da' : null;
+        $releaseLanguages = SubtitleLanguageMatcher::releaseCodes((string) $infoName);
+        $releaseSubtitles = $releaseLanguages === [] ? null : implode(', ', $releaseLanguages);
 
         if ($normalizedNfo === null) {
             $imdbId = $this->extractImdbId($infoName ?? '');

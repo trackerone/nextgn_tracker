@@ -94,7 +94,7 @@ final class ModerationUploadsController extends Controller
         $user = $request->user();
 
         try {
-            $this->publishTorrentAction->execute($torrent, $user, $request->boolean('confirm_danish_subtitles'));
+            $this->publishTorrentAction->execute($torrent, $user, $request->boolean('confirm_release_subtitles'));
         } catch (UnverifiedTorrentSubtitleMetadataException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         } catch (InvalidTorrentStatusTransitionException) {
