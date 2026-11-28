@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Torrents;
 
 use App\Models\Torrent;
+use App\Support\Languages\SubtitleLanguageMatcher;
 
 final class TorrentMetadataQuality
 {
@@ -13,6 +14,8 @@ final class TorrentMetadataQuality
         'missing_resolution' => ['label' => 'Missing resolution', 'field' => 'resolution', 'penalty' => 25, 'severity' => 'critical'],
         'missing_source' => ['label' => 'Missing source', 'field' => 'source', 'penalty' => 25, 'severity' => 'critical'],
         'missing_year' => ['label' => 'Missing year', 'field' => 'year', 'penalty' => 10, 'severity' => 'warning'],
+        'release_subtitles_mismatch' => ['label' => 'Release subtitle languages missing or conflicting with metadata', 'field' => 'subtitles', 'penalty' => 30, 'severity' => 'critical'],
+        'unspecified_release_subtitles' => ['label' => 'Release advertises group subtitles but no languages are recorded', 'field' => 'subtitles', 'penalty' => 30, 'severity' => 'critical'],
         'missing_season_episode' => ['label' => 'Missing season/episode', 'field' => 'season_episode', 'penalty' => 10, 'severity' => 'warning'],
     ];
 
@@ -60,6 +63,21 @@ final class TorrentMetadataQuality
         }
         if (self::isMovieLike($type) && self::yearOrNull($metadata['year'] ?? null) === null) {
             $issues[] = 'missing_year';
+        }
+
+        if ($torrentName !== null) {
+            $recorded = SubtitleLanguageMatcher::codes(
+                (string) ($metadata['subtitle_language'] ?? '').','.(string) ($metadata['subtitles'] ?? '')
+            );
+            $advertised = SubtitleLanguageMatcher::releaseCodes($torrentName);
+
+            if (array_diff($advertised, $recorded) !== []) {
+                $issues[] = 'release_subtitles_mismatch';
+            }
+
+            if (SubtitleLanguageMatcher::hasUnspecifiedGroupMarker($torrentName) && $recorded === []) {
+                $issues[] = 'unspecified_release_subtitles';
+            }
         }
 
         if (self::isTvLike($type)) {

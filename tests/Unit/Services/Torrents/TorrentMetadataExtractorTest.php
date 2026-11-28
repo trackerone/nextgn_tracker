@@ -91,6 +91,64 @@ final class TorrentMetadataExtractorTest extends TestCase
         $this->assertSame('tt7654321', $metadata->imdbId);
     }
 
+    public function test_release_name_subtitle_markers_populate_canonical_metadata_hints(): void
+    {
+        $release = '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL';
+        $extracted = $this->extractor->extract($this->samplePayload($release));
+        $this->assertSame('da', $extracted->subtitles);
+
+        $withoutMarker = $this->extractor->extract($this->samplePayload('22.Jump.Street.2014.720p.BluRay'));
+        $this->assertNull($withoutMarker->subtitles);
+
+        $withNfo = $this->extractor->extract($this->samplePayload($release), 'Subtitles: ENG');
+        $this->assertSame('en', $withNfo->subtitles);
+    }
+
+    public function test_multiple_release_subtitle_markers_are_extracted_and_nfo_stays_authoritative(): void
+    {
+        $release = '22.Example.2024.DKSUBS.SWESUBS.NORSUBS.FINSUBS.ENGSUBS';
+        $metadata = $this->extractor->extract($this->samplePayload($release));
+        $this->assertSame('da, sv, no, fi, en', $metadata->subtitles);
+
+        $segmented = $this->extractor->extract($this->samplePayload('22.Example.SE-SUBS.FIN.SUBS'));
+        $this->assertSame('sv, fi', $segmented->subtitles);
+
+        $nfo = $this->extractor->extract($this->samplePayload($release), 'Subtitles: ENG, NOR');
+        $this->assertSame('en, no', $nfo->subtitles);
+
+        $legacy = $this->extractor->extract($this->samplePayload($release), "AUDiO LANG: ENG.\nSUBTiTLES: DAN. FIN. NOR. SWE.");
+        $this->assertSame('en', $legacy->audioLanguage);
+        $this->assertSame('da, fi, no, sv', $legacy->subtitles);
+
+        $undotted = $this->extractor->extract($this->samplePayload($release), 'Subtitles: DAN FIN NOR SWE');
+        $this->assertSame('da, fi, no, sv', $undotted->subtitles);
+
+        foreach (['NORDICSUBS', 'SCANDISUBS', 'MULTISUBS', 'NOTSWESUBSOTHER'] as $token) {
+            $unknown = $this->extractor->extract($this->samplePayload('22.Example.'.$token.'.1080p'));
+            $this->assertNull($unknown->subtitles);
+        }
+    }
+
+    public function test_explicit_nfo_subtitle_declarations_are_not_overwritten_by_filename_markers(): void
+    {
+        $payload = $this->samplePayload('22.Example.DKSUBS.SWESUBS.1080p');
+
+        $english = $this->extractor->extract($payload, 'Subtitles: English');
+        $this->assertSame('en', $english->subtitles);
+
+        $none = $this->extractor->extract($payload, 'Subtitles: None');
+        $this->assertSame('none', $none->subtitles);
+
+        $notAvailable = $this->extractor->extract($payload, 'Subtitles: N/A');
+        $this->assertSame('n/a', $notAvailable->subtitles);
+
+        $empty = $this->extractor->extract($payload, "Subtitles:\nVideo: 1080p");
+        $this->assertSame('unspecified', $empty->subtitles);
+
+        $unknown = $this->extractor->extract($payload, 'Subtitles: LanguageToBeVerified');
+        $this->assertSame('languagetobeverified', $unknown->subtitles);
+    }
+
     private function samplePayload(string $name): string
     {
         return app(BencodeService::class)->encode([

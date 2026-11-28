@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Torrents;
 
 use App\Services\BencodeService;
+use App\Support\Languages\SubtitleLanguageMatcher;
 use App\Support\Uploads\UploadTextEncoding;
 use Illuminate\Support\Str;
 
@@ -30,6 +31,8 @@ final class TorrentMetadataExtractor
         $normalizedNfo = $this->normalizeNfo($rawNfo);
         $titleFromName = $this->extractTitleFromReleaseName($infoName);
         $year = $this->extractYear($normalizedNfo) ?? $this->extractYear($infoName);
+        $releaseLanguages = SubtitleLanguageMatcher::releaseCodes((string) $infoName);
+        $releaseSubtitles = $releaseLanguages === [] ? null : implode(', ', $releaseLanguages);
 
         if ($normalizedNfo === null) {
             $imdbId = $this->extractImdbId($infoName ?? '');
@@ -48,6 +51,7 @@ final class TorrentMetadataExtractor
                 rawNfo: null,
                 rawName: $infoName,
                 parsedName: $titleFromName,
+                subtitles: $releaseSubtitles,
                 videoCodec: $this->extractVideoCodec($infoName),
             );
         }
@@ -77,7 +81,7 @@ final class TorrentMetadataExtractor
             rawName: $infoName,
             parsedName: $title,
             audioLanguage: $this->extractNfoLanguages($normalizedNfo, 'AUD[iI]O[ ._]LANG'),
-            subtitles: $this->extractNfoLanguages($normalizedNfo, 'SUBT[iI]TLES'),
+            subtitles: $this->extractNfoLanguages($normalizedNfo, 'SUBT[iI]TLES') ?? $releaseSubtitles,
             videoCodec: $this->extractVideoCodec($normalizedNfo) ?? $this->extractVideoCodec($infoName),
             audioCodec: $this->extractAudioCodec($normalizedNfo),
         );
@@ -169,19 +173,45 @@ final class TorrentMetadataExtractor
 
     private function extractNfoLanguages(string $text, string $label): ?string
     {
-        if (preg_match('/'.$label.'[ ._:=-]+([^\r\n]+)/i', $text, $match) !== 1) {
+        if (preg_match('/'.$label.'[ ._:=-]+([^\r\n]*)/i', $text, $match) !== 1) {
             return null;
         }
 
-        $languages = [];
-        $codes = ['ENG' => 'en', 'DAN' => 'da', 'FIN' => 'fi', 'NOR' => 'no', 'SWE' => 'sv', 'GER' => 'de', 'FRE' => 'fr', 'SPA' => 'es'];
-        foreach (preg_split('/[^A-Za-z]+/', $match[1]) ?: [] as $token) {
-            if (isset($codes[strtoupper($token)])) {
-                $languages[] = $codes[strtoupper($token)];
+        // An explicit NFO declaration is authoritative even when it says
+        // "None" or uses an unrecognized language name. Preserve the text
+        // for moderation instead of replacing it with a filename guess.
+        $declared = trim((string) $match[1]);
+        // Legacy NFOs commonly list abbreviated languages as ENG. DAN. NOR.
+        // Treat those trailing periods as separators without splitting locale
+        // codes such as pt-BR or inventing values for unrecognized labels.
+        $declared = preg_replace('/(?<=\\p{L})\\.(?=\\s|$)/u', ', ', $declared) ?? $declared;
+
+        // Some legacy NFOs separate ISO-like abbreviations only by spaces:
+        // "DAN FIN NOR SWE". Split *only* when every token is a recognized
+        // short language code, so multiword names and unknown declarations
+        // remain intact for moderation rather than being misinterpreted.
+        $parts = preg_split('/\\s+/u', $declared) ?: [];
+        if (count($parts) > 1) {
+            $allShortCodes = true;
+            foreach ($parts as $part) {
+                $codes = SubtitleLanguageMatcher::codes($part);
+                if (preg_match('/^[A-Za-z]{2,3}$/D', $part) !== 1
+                    || count($codes) !== 1
+                    || ! in_array($codes[0], ['da', 'sv', 'no', 'fi', 'en', 'de', 'fr', 'es', 'nl', 'pl', 'pt'], true)) {
+                    $allShortCodes = false;
+
+                    break;
+                }
+            }
+
+            if ($allShortCodes) {
+                $declared = implode(', ', $parts);
             }
         }
 
-        return $languages === [] ? null : implode(', ', array_unique($languages));
+        $languages = SubtitleLanguageMatcher::codes($declared);
+
+        return $languages === [] ? 'unspecified' : implode(', ', $languages);
     }
 
     private function extractImdbId(string $text): ?string

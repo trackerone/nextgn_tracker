@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Torrents;
 
+use App\Support\Languages\SubtitleLanguageMatcher;
 use Illuminate\Database\Eloquent\Builder;
 
 final class TorrentBrowseQuery
@@ -145,27 +146,32 @@ final class TorrentBrowseQuery
             throw new \InvalidArgumentException('Unsupported metadata column.');
         }
 
-        $candidates = array_values(array_filter(array_map(
-            static fn (string $value): string => trim(mb_strtolower($value)),
-            explode(',', $values)
-        ), static fn (string $value): bool => $value !== ''));
+        $candidates = SubtitleLanguageMatcher::codes($values);
 
         if ($candidates === []) {
             return;
         }
 
         $query->where(function (Builder $innerQuery) use ($candidates): void {
-            foreach ($candidates as $index => $value) {
+            foreach ($candidates as $index => $code) {
                 $method = $index === 0 ? 'whereHas' : 'orWhereHas';
 
-                $innerQuery->{$method}('metadata', function (Builder $metadataQuery) use ($value): void {
-                    $token = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
-                    $list = "LOWER(REPLACE(REPLACE(TRIM(subtitles), ', ', ','), ' ,', ','))";
-                    $metadataQuery->whereRaw('LOWER(subtitle_language) = ?', [$value])
-                        ->orWhereRaw("$list = ?", [$value])
-                        ->orWhereRaw("$list LIKE ? ESCAPE '!'", [$token.',%'])
-                        ->orWhereRaw("$list LIKE ? ESCAPE '!'", ['%,'.$token.',%'])
-                        ->orWhereRaw("$list LIKE ? ESCAPE '!'", ['%,'.$token]);
+                $innerQuery->{$method}('metadata', function (Builder $metadataQuery) use ($code): void {
+                    $metadataQuery->where(function (Builder $languages) use ($code): void {
+                        foreach (SubtitleLanguageMatcher::variants($code) as $variant) {
+                            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $variant);
+
+                            foreach (['subtitle_language', 'subtitles'] as $field) {
+                                // Match exact tokens in either metadata field, with
+                                // synonyms such as Danish/da and Swedish/se/sv.
+                                $list = "LOWER(REPLACE(REPLACE(TRIM($field), ', ', ','), ' ,', ','))";
+                                $languages->orWhereRaw("$list = ?", [$variant])
+                                    ->orWhereRaw("$list LIKE ? ESCAPE '!'", [$escaped.',%'])
+                                    ->orWhereRaw("$list LIKE ? ESCAPE '!'", ['%,'.$escaped.',%'])
+                                    ->orWhereRaw("$list LIKE ? ESCAPE '!'", ['%,'.$escaped]);
+                            }
+                        }
+                    });
                 });
             }
         });

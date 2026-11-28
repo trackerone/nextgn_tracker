@@ -55,6 +55,46 @@ final class TorrentModerationMetadataReviewTest extends TestCase
         $this->assertContains('missing_year', $review['issues']);
     }
 
+    public function test_named_release_subtitles_without_matching_metadata_are_flagged_for_moderation(): void
+    {
+        $metadata = ['type' => 'movie', 'resolution' => '720p', 'source' => 'BLURAY', 'year' => 2014];
+        $bad = TorrentModerationMetadataReview::evaluate($metadata, '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL');
+        $this->assertTrue($bad['needs_review']);
+        $this->assertContains('release_subtitles_mismatch', $bad['issues']);
+        $this->assertContains('Release subtitle languages missing or conflicting with metadata', $bad['labels']);
+
+        foreach (['da', 'Danish', 'da,se,no'] as $subtitles) {
+            $good = TorrentModerationMetadataReview::evaluate($metadata + ['subtitles' => $subtitles], '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL');
+            $this->assertNotContains('dksubs_subtitle_mismatch', $good['issues']);
+        }
+    }
+
+    public function test_releases_with_swedish_and_multiple_language_markers_are_reviewed(): void
+    {
+        $metadata = [
+            'type' => 'movie', 'year' => 2024, 'resolution' => '1080p', 'source' => 'WEB-DL',
+        ];
+        $release = 'Movie.2024.DKSUBS.SWESUBS.NORSUBS';
+
+        $review = TorrentModerationMetadataReview::evaluate($metadata + [
+            'subtitles' => 'da, no',
+        ], $release);
+        $this->assertContains('release_subtitles_mismatch', $review['issues']);
+
+        $complete = TorrentModerationMetadataReview::evaluate($metadata + [
+            'subtitles' => 'Danish, Swedish, Norwegian',
+        ], $release);
+        $this->assertNotContains('release_subtitles_mismatch', $complete['issues']);
+
+        $ambiguous = TorrentModerationMetadataReview::evaluate($metadata, 'Movie.NORDICSUBS.1080p');
+        $this->assertContains('unspecified_release_subtitles', $ambiguous['issues']);
+
+        $recordedGroup = TorrentModerationMetadataReview::evaluate($metadata + [
+            'subtitles' => 'da,sv,no',
+        ], 'Movie.NORDICSUBS.1080p');
+        $this->assertNotContains('unspecified_release_subtitles', $recordedGroup['issues']);
+    }
+
     public function test_tv_like_metadata_requires_season_episode_signal(): void
     {
         $reviewWithoutEpisode = TorrentModerationMetadataReview::evaluate([

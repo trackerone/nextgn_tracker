@@ -8,6 +8,7 @@ use App\Actions\Torrents\PublishTorrentAction;
 use App\Actions\Torrents\RejectTorrentAction;
 use App\Enums\TorrentStatus;
 use App\Exceptions\InvalidTorrentStatusTransitionException;
+use App\Exceptions\UnverifiedTorrentSubtitleMetadataException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApiModerateTorrentRequest;
 use App\Http\Requests\ModerationUploadsIndexRequest;
@@ -93,7 +94,9 @@ final class ModerationUploadsController extends Controller
         $user = $request->user();
 
         try {
-            $this->publishTorrentAction->execute($torrent, $user);
+            $this->publishTorrentAction->execute($torrent, $user, $request->boolean('confirm_release_subtitles'));
+        } catch (UnverifiedTorrentSubtitleMetadataException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
         } catch (InvalidTorrentStatusTransitionException) {
             SecurityAuditLog::logAndWarn($user, 'torrent.moderation.invalid_transition', [
                 'torrent_id' => $torrent->getKey(),
