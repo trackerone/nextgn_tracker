@@ -181,6 +181,10 @@ final class TorrentMetadataExtractor
         // "None" or uses an unrecognized language name. Preserve the text
         // for moderation instead of replacing it with a filename guess.
         $declared = trim((string) $match[1]);
+        // Legacy NFOs commonly list abbreviated languages as ENG. DAN. NOR.
+        // Treat those trailing periods as separators without splitting locale
+        // codes such as pt-BR or inventing values for unrecognized labels.
+        $declared = preg_replace('/(?<=\\p{L})\\.(?=\\s|$)/u', ', ', $declared) ?? $declared;
         $languages = SubtitleLanguageMatcher::codes($declared);
 
         return $languages === [] ? 'unspecified' : implode(', ', $languages);
