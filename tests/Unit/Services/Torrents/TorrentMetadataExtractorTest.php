@@ -91,6 +91,19 @@ final class TorrentMetadataExtractorTest extends TestCase
         $this->assertSame('tt7654321', $metadata->imdbId);
     }
 
+    public function test_release_name_dksubs_populates_canonical_subtitle_hint(): void
+    {
+        $release = '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL';
+        $extracted = $this->extractor->extract($this->samplePayload($release));
+        $this->assertSame('da', $extracted->subtitles);
+
+        $withoutMarker = $this->extractor->extract($this->samplePayload('22.Jump.Street.2014.720p.BluRay'));
+        $this->assertNull($withoutMarker->subtitles);
+
+        $withNfo = $this->extractor->extract($this->samplePayload($release), 'Subtitles: ENG');
+        $this->assertSame('en', $withNfo->subtitles);
+    }
+
     private function samplePayload(string $name): string
     {
         return app(BencodeService::class)->encode([

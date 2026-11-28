@@ -1,12 +1,17 @@
-# Browse and RSS: Danish subtitles and DKSUBS fallback
+# Subtitle metadata integrity: upload, moderation, Browse and RSS
 
-Observed on the HP test server: `22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL` has NULL in both `torrent_metadata.subtitles` and `torrent_metadata.subtitle_language`. An RSS preset with `q=22` and `subtitle_language=Danish` therefore matched zero. Changing a Browse metadata field also left an old live-search result list visible because its JavaScript change handler only cancelled requests.
+HP reproduction: an already-approved release named `22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL` had NULL canonical `subtitles` and `subtitle_language`. The existing RSS filter `q=22, subtitle_language=Danish` found no canonical Danish metadata. The underlying bug was upload/moderation permitting that mismatch.
 
-This patch corrects both behaviors:
+## Fix
 
-- The canonical `TorrentMetadataView` infers **only Danish subtitles** (`da`) from a tokenized `DKSUBS` release marker when **both** authoritative subtitle metadata fields are empty. Do not infer Swedish or Norwegian. Populated fields remain authoritative.
-- Browse SQL and RSS matching use the same canonical subtitle aliases: Danish/da/dansk and common Nordic-language variants. Both accept comma-separated values such as `da,se,no`; the legacy `se` spelling is treated as Swedish. The Browse query adds a narrowly scoped release-name fallback for DKSUBS without metadata. A tokenized marker is required; `NOTDKSUBSOTHER` must not match.
-- Changing filters in Browse schedules the existing debounced refresh to update results and the RSS action instead of leaving stale rows displayed.
-- Tests cover raw RSS, saved RSS, Browse with both aliases, populated comma-separated metadata, explicit non-Danish metadata, and stale Browse filter changes.
+- Extracting a torrent info name now yields canonical `subtitles=da` when a standalone `DKSUBS` marker is present and no stronger NFO subtitle listing exists. Explicit NFO remains authoritative and can trigger a moderation mismatch.
+- `TorrentMetadataQuality` flags `dksubs_subtitle_mismatch` if persisted metadata contains no Danish subtitles despite DKSUBS in the release name. Moderation queue and API surface it as a critical quality issue.
+- Publishing enforces the check inside shared `PublishTorrentAction` for web and API. With both fields blank, an authorized moderator can explicitly confirm they verified Danish subtitles via `confirm_danish_subtitles=1`; the action persists `subtitles=da` before publication. Without confirmation, publishing fails and torrent stays pending. If fields contradict DKSUBS, approval is blocked and staff should reject for correction rather than overwrite explicit metadata.
+- No inference by Browse/RSS at read time. Both use shared alias handling for Danish/da and comma-separated values like `da,se,no`.
+- Browse live search refreshes results when metadata filters change, rather than leaving stale rows.
 
-No migration or external dependency is needed. This is a conservative read-side inference: existing records are not rewritten, and any future canonical subtitle metadata takes precedence. The HP test server still needs manual browser verification after CI.
+## Already published records
+
+No silent rewriting of approved data. Existing bad rows must be reviewed and corrected via controlled operations before RSS can match. DKSUBS is evidence but not proof of subtitle contents.
+
+No migrations/new dependencies. Tests cover extraction, moderation guard (web/API), confirmation persistence, Browse/raw/saved RSS, aliases, and frontend filter refresh.

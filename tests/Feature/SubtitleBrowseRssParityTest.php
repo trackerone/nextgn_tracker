@@ -10,23 +10,19 @@ use App\Models\Torrent;
 use App\Models\TorrentMetadata;
 use App\Models\User;
 use App\Models\UserStat;
-use App\Services\Rss\RssFeedFilterNormalizer;
-use App\Services\Rss\TorrentRssFilterMatcher;
 use Tests\TestCase;
 
 final class SubtitleBrowseRssParityTest extends TestCase
 {
-    public function test_dksubs_release_with_missing_metadata_matches_danish_and_da_in_browse_and_saved_rss(): void
+    public function test_browse_and_rss_match_danish_aliases_after_canonical_metadata_is_recorded(): void
     {
         $member = $this->rssUser();
         $match = Torrent::factory()->create([
             'name' => '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL',
         ]);
-        TorrentMetadata::query()->create(['torrent_id' => $match->id, 'title' => '22 Jump Street']);
+        TorrentMetadata::query()->create(['torrent_id' => $match->id, 'subtitles' => 'da']);
         $unrelated = Torrent::factory()->create(['name' => '22.Jump.Street.2014.720p.BluRay']);
-        TorrentMetadata::query()->create(['torrent_id' => $unrelated->id, 'title' => '22 Jump Street Other']);
-
-        self::assertSame('da', TorrentMetadataView::forTorrent($match->fresh())['subtitles']);
+        TorrentMetadata::query()->create(['torrent_id' => $unrelated->id]);
 
         foreach (['Danish', 'da', 'dansk'] as $language) {
             $this->actingAs($member)->get(route('torrents.index', [
@@ -47,19 +43,15 @@ final class SubtitleBrowseRssParityTest extends TestCase
         ]))->assertOk()->assertSee($match->name)->assertDontSee($unrelated->name);
     }
 
-    public function test_comma_separated_subtitles_match_danish_alias_in_both_search_paths(): void
+    public function test_comma_separated_subtitles_match_danish_and_swedish_aliases(): void
     {
         $member = $this->rssUser();
         $match = Torrent::factory()->create(['name' => '22.Nordic.Release']);
-        TorrentMetadata::query()->create([
-            'torrent_id' => $match->id,
-            'subtitle_language' => null,
-            'subtitles' => 'da,se,no',
-        ]);
+        TorrentMetadata::query()->create(['torrent_id' => $match->id, 'subtitles' => 'da,se,no']);
         $other = Torrent::factory()->create(['name' => '22.English.Only']);
         TorrentMetadata::query()->create(['torrent_id' => $other->id, 'subtitles' => 'en']);
 
-        foreach (['Danish', 'da'] as $language) {
+        foreach (['Danish', 'da', 'Swedish', 'se'] as $language) {
             $this->actingAs($member)->get(route('torrents.index', [
                 'q' => '22', 'subtitle_language' => $language, 'grouped' => '0',
             ]))->assertOk()->assertSee($match->name)->assertDontSee($other->name);
@@ -68,32 +60,23 @@ final class SubtitleBrowseRssParityTest extends TestCase
                 'token' => $member->rss_token, 'q' => '22', 'subtitle_language' => $language,
             ]))->assertOk()->assertSee($match->name)->assertDontSee($other->name);
         }
-
-        $this->actingAs($member)->get(route('torrents.index', [
-            'q' => '22', 'subtitle_language' => 'Swedish', 'grouped' => '0',
-        ]))->assertOk()->assertSee($match->name)->assertDontSee($other->name);
     }
 
-    public function test_inferred_danish_never_overrides_explicit_non_danish_metadata(): void
+    public function test_dksubs_release_without_metadata_does_not_silently_claim_danish(): void
     {
         $member = $this->rssUser();
-        $explicit = Torrent::factory()->create(['name' => '22.Explicit.DKSUBS.Release']);
-        TorrentMetadata::query()->create([
-            'torrent_id' => $explicit->id, 'subtitles' => 'English',
-        ]);
-        $embedded = Torrent::factory()->create(['name' => '22.NOTDKSUBSOTHER.Release']);
-        TorrentMetadata::query()->create(['torrent_id' => $embedded->id]);
+        $release = Torrent::factory()->create(['name' => '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL']);
+        TorrentMetadata::query()->create(['torrent_id' => $release->id]);
 
-        self::assertSame('English', TorrentMetadataView::forTorrent($explicit)['subtitles']);
-        self::assertNull(TorrentMetadataView::forTorrent($embedded)['subtitles']);
+        self::assertNull(TorrentMetadataView::forTorrent($release)['subtitles']);
 
         $this->actingAs($member)->get(route('torrents.index', [
             'q' => '22', 'subtitle_language' => 'Danish', 'grouped' => '0',
-        ]))->assertOk()->assertDontSee($explicit->name)->assertDontSee($embedded->name);
+        ]))->assertOk()->assertDontSee($release->name);
 
         $this->get(route('rss.feed', [
             'token' => $member->rss_token, 'q' => '22', 'subtitle_language' => 'Danish',
-        ]))->assertOk()->assertDontSee($explicit->name)->assertDontSee($embedded->name);
+        ]))->assertOk()->assertDontSee($release->name);
     }
 
     private function rssUser(): User

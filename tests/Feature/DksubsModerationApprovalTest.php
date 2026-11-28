@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Enums\TorrentStatus;
+use App\Models\Torrent;
+use App\Models\TorrentMetadata;
+use App\Models\User;
+use App\Services\Rss\TorrentRssFilterMatcher;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+final class DksubsModerationApprovalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+    }
+
+    public function test_moderation_requires_explicit_danish_confirmation_then_persists_metadata_before_publish(): void
+    {
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
+        $torrent = Torrent::factory()->create([
+            'status' => TorrentStatus::Pending->value,
+            'is_approved' => false,
+            'name' => '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL',
+        ]);
+        TorrentMetadata::query()->create([
+            'torrent_id' => $torrent->id, 'type' => 'movie',
+            'resolution' => '720p', 'source' => 'BLURAY', 'year' => 2014,
+        ]);
+
+        $this->actingAs($staff)->get(route('staff.torrents.moderation.index'))
+            ->assertOk()->assertSee('DKSUBS in release name but Danish subtitles missing from metadata')
+            ->assertSee('name="confirm_danish_subtitles"', false);
+
+        $this->post(route('staff.torrents.approve', $torrent))
+            ->assertRedirect(route('staff.torrents.moderation.index'))
+            ->assertSessionHasErrors('subtitle_metadata');
+
+        $torrent->refresh();
+        self::assertSame(TorrentStatus::Pending, $torrent->status);
+        self::assertNull($torrent->metadata?->subtitles);
+
+        $this->post(route('staff.torrents.approve', $torrent), ['confirm_danish_subtitles' => '1'])
+            ->assertRedirect(route('staff.torrents.moderation.index'));
+
+        $torrent->refresh();
+        self::assertSame(TorrentStatus::Published, $torrent->status);
+        self::assertSame('da', $torrent->metadata?->subtitles);
+        $filters = app(\App\Services\Rss\RssFeedFilterNormalizer::class)->normalize([
+            'q' => '22', 'subtitle_language' => 'Danish',
+        ]);
+        self::assertTrue(app(TorrentRssFilterMatcher::class)->matches($torrent, $filters));
+    }
+
+    public function test_api_approval_rejects_inconsistent_subtitle_metadata_even_with_confirmation(): void
+    {
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
+        $torrent = Torrent::factory()->create([
+            'status' => TorrentStatus::Pending->value, 'is_approved' => false,
+            'name' => '22.Explicit.DKSUBS.Release',
+        ]);
+        TorrentMetadata::query()->create(['torrent_id' => $torrent->id, 'subtitles' => 'English']);
+
+        $this->actingAs($staff)->postJson(route('api.moderation.uploads.approve', $torrent))
+            ->assertUnprocessable()
+            ->assertJsonFragment(['message' => 'The release name says DKSUBS but the registered subtitle metadata does not include Danish. Resolve the conflict before approving.']);
+
+        $this->postJson(route('api.moderation.uploads.approve', $torrent), ['confirm_danish_subtitles' => true])
+            ->assertUnprocessable();
+
+        self::assertSame(TorrentStatus::Pending, $torrent->fresh()->status);
+
+        $this->get(route('staff.torrents.moderation.index'))->assertOk()
+            ->assertSee('Subtitle metadata conflicts with DKSUBS.');
+    }
+
+    public function test_dksubs_with_explicit_danish_subtitles_can_be_approved_without_confirmation(): void
+    {
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
+        $torrent = Torrent::factory()->create([
+            'status' => TorrentStatus::Pending->value,
+            'is_approved' => false,
+            'name' => '22.Jump.Street.DKSUBS.Release',
+        ]);
+        TorrentMetadata::query()->create(['torrent_id' => $torrent->id, 'subtitles' => 'da,se,no']);
+
+        $this->actingAs($staff)->postJson(route('api.moderation.uploads.approve', $torrent))->assertOk();
+        self::assertSame(TorrentStatus::Published, $torrent->fresh()->status);
+        self::assertSame('da,se,no', $torrent->fresh()->metadata?->subtitles);
+    }
+}
