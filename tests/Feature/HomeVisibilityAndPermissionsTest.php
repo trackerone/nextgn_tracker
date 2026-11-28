@@ -141,6 +141,7 @@ final class HomeVisibilityAndPermissionsTest extends TestCase
             ->assertDontSee(route('pm.index'));
         $this->get(route('pm.index'))->assertForbidden();
     }
+
     public function test_home_search_hands_query_to_browse_and_keeps_unrelated_sections_off_the_page(): void
     {
         $member = User::factory()->create();
