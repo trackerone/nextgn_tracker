@@ -29,5 +29,8 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Browse live search behavior
+        run: node --test tests/Frontend/browse-search.test.mjs
+
       - name: Build
         run: npm run build

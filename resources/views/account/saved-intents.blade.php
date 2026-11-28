@@ -62,6 +62,7 @@
                             'subtitle_language',
                             'subtitles',
                             'freeleech',
+                            'year',
                         ]));
                         $rssCategory = $savedIntent->criteria['category'] ?? $savedIntent->criteria['category_id'] ?? null;
 

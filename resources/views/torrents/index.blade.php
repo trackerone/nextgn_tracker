@@ -156,7 +156,7 @@
                 <form method="POST" action="{{ route('account.saved-intents.store') }}" class="mt-4 border-t border-slate-800 pt-4">
                     @csrf
                     <div data-browse-saved-filters>
-                        @foreach (['q', 'type', 'resolution', 'source', 'category_id', 'language', 'audio_language', 'subtitle_language', 'order', 'direction', 'grouped'] as $key)
+                        @foreach (['q', 'type', 'resolution', 'source', 'category_id', 'language', 'audio_language', 'subtitle_language', 'year', 'order', 'direction', 'grouped'] as $key)
                             @if (($filters[$key] ?? '') !== '' && ($filters[$key] ?? null) !== null)
                                 <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
                             @endif
@@ -203,6 +203,7 @@
                 <a href="{{ route('account.watch-presets.create', $rssQuery) }}" class="rounded-lg px-3 py-2 text-sm text-brand">Watch this search</a>
                 @endif
                 @if ($canRss)
+                <a href="{{ route('account.rss.presets.create', $rssQuery) }}" class="rounded-lg px-3 py-2 text-sm font-semibold text-brand hover:text-brand/80">Save this search as RSS feed</a>
                 <details id="search-feed" class="text-sm" @if (request()->boolean('rss_ready')) open @endif>
                     <summary class="cursor-pointer rounded-lg px-3 py-2 text-brand">RSS for this search</summary>
                     @if ($rssUrl)
