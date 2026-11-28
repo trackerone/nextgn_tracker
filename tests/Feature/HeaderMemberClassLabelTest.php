@@ -42,8 +42,8 @@ final class HeaderMemberClassLabelTest extends TestCase
         $this->assertSame(User::ROLE_USER, $member->fresh()->role);
 
         $this->actingAs($member)->get(route('home'))->assertOk()
-            ->assertSee('Class: Newbie')
             ->assertSee('>Newbie</span>', false)
+            ->assertDontSee('Class: Newbie')
             ->assertDontSee('>User</span>', false);
 
         $this->get(route('account.index'))->assertOk()
