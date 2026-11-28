@@ -69,6 +69,32 @@ final class TorrentModerationMetadataReviewTest extends TestCase
         }
     }
 
+    public function test_releases_with_swedish_and_multiple_language_markers_are_reviewed(): void
+    {
+        $metadata = [
+            'type' => 'movie', 'year' => 2024, 'resolution' => '1080p', 'source' => 'WEB-DL',
+        ];
+        $release = 'Movie.2024.DKSUBS.SWESUBS.NORSUBS';
+
+        $review = TorrentModerationMetadataReview::evaluate($metadata + [
+            'subtitles' => 'da, no',
+        ], $release);
+        $this->assertContains('release_subtitles_mismatch', $review['issues']);
+
+        $complete = TorrentModerationMetadataReview::evaluate($metadata + [
+            'subtitles' => 'Danish, Swedish, Norwegian',
+        ], $release);
+        $this->assertNotContains('release_subtitles_mismatch', $complete['issues']);
+
+        $ambiguous = TorrentModerationMetadataReview::evaluate($metadata, 'Movie.NORDICSUBS.1080p');
+        $this->assertContains('unspecified_release_subtitles', $ambiguous['issues']);
+
+        $recordedGroup = TorrentModerationMetadataReview::evaluate($metadata + [
+            'subtitles' => 'da,sv,no',
+        ], 'Movie.NORDICSUBS.1080p');
+        $this->assertNotContains('unspecified_release_subtitles', $recordedGroup['issues']);
+    }
+
     public function test_tv_like_metadata_requires_season_episode_signal(): void
     {
         $reviewWithoutEpisode = TorrentModerationMetadataReview::evaluate([

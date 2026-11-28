@@ -10,10 +10,13 @@ use App\Models\Torrent;
 use App\Models\TorrentMetadata;
 use App\Models\User;
 use App\Models\UserStat;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class SubtitleBrowseRssParityTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_browse_and_rss_match_danish_aliases_after_canonical_metadata_is_recorded(): void
     {
         $member = $this->rssUser();

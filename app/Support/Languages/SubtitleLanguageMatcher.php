@@ -20,6 +20,12 @@ final class SubtitleLanguageMatcher
         'nn' => ['nn', 'nynorsk'],
         'fi' => ['fi', 'finnish', 'suomi'],
         'en' => ['en', 'english', 'engelsk'],
+        'de' => ['de', 'ger', 'german', 'deutsch'],
+        'fr' => ['fr', 'fre', 'french', 'français'],
+        'es' => ['es', 'spa', 'spanish', 'español'],
+        'nl' => ['nl', 'dut', 'dutch', 'nederlands'],
+        'pl' => ['pl', 'pol', 'polish', 'polski'],
+        'pt' => ['pt', 'por', 'portuguese'],
     ];
 
     /**

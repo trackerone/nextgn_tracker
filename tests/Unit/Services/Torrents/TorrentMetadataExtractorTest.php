@@ -104,6 +104,24 @@ final class TorrentMetadataExtractorTest extends TestCase
         $this->assertSame('en', $withNfo->subtitles);
     }
 
+    public function test_multiple_release_subtitle_markers_are_extracted_and_nfo_stays_authoritative(): void
+    {
+        $release = '22.Example.2024.DKSUBS.SWESUBS.NORSUBS.FINSUBS.ENGSUBS';
+        $metadata = $this->extractor->extract($this->samplePayload($release));
+        $this->assertSame('da, sv, no, fi, en', $metadata->subtitles);
+
+        $segmented = $this->extractor->extract($this->samplePayload('22.Example.SE-SUBS.FIN.SUBS'));
+        $this->assertSame('sv, fi', $segmented->subtitles);
+
+        $nfo = $this->extractor->extract($this->samplePayload($release), 'Subtitles: ENG, NOR');
+        $this->assertSame('en, no', $nfo->subtitles);
+
+        foreach (['NORDICSUBS', 'SCANDISUBS', 'MULTISUBS', 'NOTSWESUBSOTHER'] as $token) {
+            $unknown = $this->extractor->extract($this->samplePayload('22.Example.'.$token.'.1080p'));
+            $this->assertNull($unknown->subtitles);
+        }
+    }
+
     private function samplePayload(string $name): string
     {
         return app(BencodeService::class)->encode([
