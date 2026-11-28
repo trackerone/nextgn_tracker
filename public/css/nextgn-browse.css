@@ -60,9 +60,9 @@
     white-space: nowrap;
     overflow-wrap: normal;
 }
-// On tablet and phone widths, the full seven-column release table is difficult
-// to scan and requires horizontal scrolling. Keep semantic table markup but
-// present each release as a compact two-column summary instead.
+/* On tablet and phone widths, the seven-column release table is difficult
+   to scan and requires horizontal scrolling. Preserve table markup while
+   presenting releases as compact two-column summaries instead. */
 @media (max-width: 1199px) {
     .nextgn-browse-page .nextgn-results-viewport {
         overflow-x: visible;

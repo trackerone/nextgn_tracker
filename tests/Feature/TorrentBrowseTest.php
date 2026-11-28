@@ -784,6 +784,7 @@ final class TorrentBrowseTest extends TestCase
 
         $css = (string) file_get_contents(public_path('css/nextgn-browse.css'));
         $this->assertStringContainsString('@media (max-width: 1199px)', $css);
+        $this->assertDoesNotMatchRegularExpression('/^\\s*\\/\\//m', $css);
         $this->assertStringContainsString('.nextgn-results-viewport', $css);
         $this->assertStringContainsString('overflow-x: visible;', $css);
         $this->assertStringContainsString('grid-template-columns: repeat(2, minmax(0, 1fr))', $css);
