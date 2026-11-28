@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Services\Hnr\HnrSettings;
+use App\Services\Operations\OperationsTelemetry;
+use App\Services\Settings\SiteSettingsRepository;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+final class HnrOperationsStatusTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_sysop_sees_passive_unverified_status_without_writes(): void
+    {
+        $sysop = User::factory()->create(['role' => User::ROLE_SYSOP]);
+
+        $this->actingAs($sysop)->get(route('sysop.hnr.edit'))
+            ->assertOk()
+            ->assertSeeText('No scheduler heartbeat recorded')
+            ->assertSeeText('HnR enforcement is disabled');
+        $this->assertDatabaseCount('ops_job_status', 0);
+    }
+
+    public function test_enabled_policy_reports_missing_recent_failed_and_stale_evidence(): void
+    {
+        $sysop = User::factory()->create(['role' => User::ROLE_SYSOP]);
+        app(SiteSettingsRepository::class)->set('hnr.enabled', true, 'bool');
+        $this->assertTrue(app(HnrSettings::class)->enabled());
+        $this->actingAs($sysop)->get(route('sysop.hnr.edit'))
+            ->assertOk()
+            ->assertSeeText('No successful HnR evaluation recorded')
+            ->assertSeeText('recent scheduled execution cannot be fully confirmed');
+
+        $telemetry = app(OperationsTelemetry::class);
+        $telemetry->job('scheduler.tick', 'succeeded');
+        $telemetry->job('hnr:evaluate', 'failed', null, 'Testing a failed evaluation');
+
+        $this->get(route('sysop.hnr.edit'))
+            ->assertOk()
+            ->assertSeeText('Recorded within the past 10 minutes')
+            ->assertSeeText('Latest evaluation failed');
+
+        $this->artisan('hnr:evaluate')->assertSuccessful();
+        $this->get(route('sysop.hnr.edit'))
+            ->assertOk()
+            ->assertSeeText('Successful evaluation within the past 2 hours')
+            ->assertDontSeeText('recent scheduled execution cannot be fully confirmed');
+
+        $this->travel(3)->hours();
+        $this->get(route('sysop.hnr.edit'))
+            ->assertOk()
+            ->assertSeeText('Last recorded heartbeat is older than 10 minutes')
+            ->assertSeeText('Last successful evaluation is older than 2 hours');
+    }
+
+    public function test_disabled_noop_does_not_claim_a_successful_hnr_review(): void
+    {
+        $this->artisan('hnr:evaluate')->assertSuccessful();
+        $this->assertDatabaseMissing('ops_job_status', ['job_key' => 'hnr:evaluate']);
+    }
+
+    public function test_hnr_status_is_not_visible_to_admin_or_regular_members(): void
+    {
+        foreach ([User::ROLE_USER, User::ROLE_MODERATOR, User::ROLE_ADMIN] as $role) {
+            $user = User::factory()->create(['role' => $role]);
+            $this->actingAs($user)->get(route('sysop.hnr.edit'))->assertForbidden();
+        }
+    }
+}

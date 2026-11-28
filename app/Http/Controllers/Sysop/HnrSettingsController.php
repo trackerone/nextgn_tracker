@@ -9,6 +9,7 @@ use App\Models\HnrAccount;
 use App\Models\HnrObligation;
 use App\Models\User;
 use App\Services\Hnr\HnrService;
+use App\Services\Hnr\HnrOperationsStatus;
 use App\Services\Hnr\HnrSettings;
 use App\Services\Logging\AuditLogger;
 use App\Services\Settings\SiteSettingsRepository;
@@ -19,10 +20,13 @@ use Illuminate\Support\Facades\DB;
 
 final class HnrSettingsController extends Controller
 {
-    public function edit(HnrSettings $settings): Response
+    public function edit(HnrSettings $settings, HnrOperationsStatus $operationsStatus): Response
     {
+        $rules = $settings->values();
+
         return response()->view('hnr.settings', [
-            'rules' => $settings->values(),
+            'rules' => $rules,
+            'operations' => $operationsStatus->inspect((bool) $rules['enabled']),
             'cases' => HnrObligation::query()->whereNull('fulfilled_at')->whereNull('waived_at')->with(['torrent', 'user'])->latest()->paginate(15),
             'accounts' => HnrAccount::query()->where('warnings', '>', 0)->with('user')->latest()->limit(50)->get(),
         ])->header('Cache-Control', 'private, no-store');

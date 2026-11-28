@@ -5,6 +5,40 @@
     <h1 class="text-3xl font-bold">HnR rules and review</h1>
     <a href="{{ route('sysop.settings.edit') }}" class="inline-block text-brand">Back to site settings</a>
     <p class="text-sm text-slate-300">Rules use tracker-validated physical bytes, including freeleech. Ratio or completed-torrent seed time can fulfill an obligation. Current saved requirement for new obligations: ratio {{ $rules['ratio'] }} or {{ $rules['seed_hours'] }} hours of seeding after completion. Choose your values before enabling enforcement.</p>
+    <section class="space-y-2 rounded-2xl border border-slate-800 bg-slate-900/70 p-5" aria-labelledby="hnr-runtime-status">
+        <h2 id="hnr-runtime-status" class="text-lg font-semibold">HnR runtime evidence</h2>
+        <p class="text-sm text-slate-300">Read-only observations. A configured hourly task is not proof that the server scheduler runs; a successful HnR command can also have been started manually.</p>
+        <dl class="grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+                <dt class="font-semibold text-white">Scheduler heartbeat</dt>
+                <dd class="mt-1 text-slate-300">
+                    @switch($operations['scheduler'])
+                        @case('recent') Recorded within the past 10 minutes @break
+                        @case('stale') Last recorded heartbeat is older than 10 minutes @break
+                        @default No scheduler heartbeat recorded
+                    @endswitch
+                </dd>
+                <dd class="mt-1 text-xs text-slate-400">Last success: {{ $operations['scheduler_last_at'] ?? 'Not observed' }}</dd>
+            </div>
+            <div>
+                <dt class="font-semibold text-white">HnR evaluation</dt>
+                <dd class="mt-1 text-slate-300">
+                    @switch($operations['review'])
+                        @case('disabled') HnR enforcement is disabled @break
+                        @case('recent') Successful evaluation within the past 2 hours @break
+                        @case('stale') Last successful evaluation is older than 2 hours @break
+                        @case('failed') Latest evaluation failed @break
+                        @case('incomplete') Evaluation started but completion not recorded @break
+                        @default No successful HnR evaluation recorded
+                    @endswitch
+                </dd>
+                <dd class="mt-1 text-xs text-slate-400">Last success: {{ $operations['review_last_at'] ?? 'Not observed' }}</dd>
+            </div>
+        </dl>
+        @if ($rules['enabled'] && ($operations['scheduler'] !== 'recent' || $operations['review'] !== 'recent'))
+            <p class="text-sm text-amber-200">HnR enforcement is enabled, but recent scheduled execution cannot be fully confirmed. Check the server scheduler and <code>php artisan hnr:evaluate</code> logs before relying on automatic warnings.</p>
+        @endif
+    </section>
     <form method="POST" action="{{ route('sysop.hnr.update') }}" class="space-y-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
         @csrf
         @method('PATCH')

@@ -15,6 +15,8 @@ HnR is opt-in at `/sysop/hnr`, linked from Site settings. Installation leaves it
 
 Run `php artisan hnr:evaluate` or use the registered hourly Laravel schedule. The HP scheduler still needs to invoke Laravel's scheduler; a schedule definition is not proof of execution.
 
+The Sysop HnR page now reads existing `ops_job_status` telemetry without running probes or jobs. It distinguishes a scheduler heartbeat within ten minutes, a successful HnR review within two hours, the absence of recorded runs, a stale last run and a latest failed/incomplete HnR evaluation. Only a real, enabled `hnr:evaluate` command records a successful review; a disabled no-op does not claim successful enforcement. Manually running `hnr:evaluate` can provide a successful HnR result but does **not** establish that cron is working. A missing heartbeat alone is not proof of failure, but an enabled HnR policy without recent evaluation should be investigated before relying on automatic restrictions.
+
 Evaluation is transactional and locks the user before changing warning state. Repeated/concurrent evaluations cannot issue another warning within the cooldown. Warnings and actions appear in `/account/hnr`; the account overview shows the warning count. Expiry is counted in configured days, not ambiguous calendar months.
 
 A later review after the configured number of warnings can restrict new `.torrent` downloads through web, API and RSS policy checks, and new downloading announces. Existing obligated torrents remain available for recovery, including partial downloads. Seeding announces remain available. Resuming sufficient obligations restores access on the next review. This restriction does not change the user's role or permanently disable their account.
