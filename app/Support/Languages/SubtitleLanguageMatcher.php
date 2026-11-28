@@ -35,11 +35,21 @@ final class SubtitleLanguageMatcher
     {
         $codes = [];
 
+        // Protect the N/A sentinel before splitting multi-language values on
+        // slash. It is not two distinct language codes "n" and "a".
+        $value = preg_replace('/\\bN\\s*\\/\\s*A\\b/iu', 'n-a', $value) ?? $value;
+
         foreach (preg_split('/[,;\/|]+/u', $value) ?: [] as $part) {
             $language = mb_strtolower(trim($part));
             $language = preg_replace('/\s+/u', ' ', $language) ?? $language;
 
             if ($language === '') {
+                continue;
+            }
+
+            if ($language === 'n-a') {
+                $codes[] = 'n/a';
+
                 continue;
             }
 
