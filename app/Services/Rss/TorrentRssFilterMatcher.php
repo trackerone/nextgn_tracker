@@ -6,6 +6,7 @@ namespace App\Services\Rss;
 
 use App\Http\Resources\Support\TorrentMetadataView;
 use App\Models\Torrent;
+use App\Support\Languages\SubtitleLanguageMatcher;
 
 final class TorrentRssFilterMatcher
 {
@@ -67,11 +68,11 @@ final class TorrentRssFilterMatcher
         }
 
         $subtitleLanguages = ($metadata['subtitle_language'] ?? '').','.($metadata['subtitles'] ?? '');
-        if ($filters['subtitle_language'] !== '' && ! $this->languageFieldMatches($subtitleLanguages, $filters['subtitle_language'])) {
+        if ($filters['subtitle_language'] !== '' && ! SubtitleLanguageMatcher::matches($filters['subtitle_language'], $subtitleLanguages)) {
             return false;
         }
 
-        if ($filters['subtitles'] !== '' && ! $this->languageFieldMatches((string) ($metadata['subtitles'] ?? ''), $filters['subtitles'])) {
+        if ($filters['subtitles'] !== '' && ! SubtitleLanguageMatcher::matches($filters['subtitles'], (string) ($metadata['subtitles'] ?? ''))) {
             return false;
         }
 

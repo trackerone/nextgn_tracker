@@ -79,7 +79,9 @@
     input.addEventListener('compositionend', schedule);
     form.addEventListener('change', (event) => {
         if (event.target !== input) {
-            cancel();
+            // Changing subtitle/category/metadata filters must update the
+            // visible results and RSS action, not leave stale rows on screen.
+            schedule({ isComposing: false });
         }
     });
     form.addEventListener('submit', cancel);

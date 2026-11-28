@@ -10,6 +10,7 @@ function startBrowse() {
     const formEvents = {};
     const timers = new Map();
     const fetches = [];
+    let subtitleLanguage = '';
     const replaced = [];
     let nextTimer = 1;
     const input = {
@@ -64,6 +65,7 @@ function startBrowse() {
             yield ['q', input.value];
             yield ['resolution', '1080p'];
             yield ['grouped', '0'];
+            yield ['subtitle_language', subtitleLanguage];
         }
     }
     class TestDomParser {
@@ -93,6 +95,7 @@ function startBrowse() {
         replaced,
         status,
         window,
+        setSubtitleLanguage(value) { subtitleLanguage = value; },
         async flush() {
             const active = [...timers.values()];
             timers.clear();
@@ -146,4 +149,23 @@ test('composition input does not start a request and submitting cancels schedule
     browser.formEvents.submit();
     await browser.flush();
     assert.equal(browser.fetches.length, 0);
+});
+
+test('changing subtitle language refreshes Browse and RSS criteria instead of leaving stale results', async () => {
+    const browser = startBrowse();
+    browser.input.value = '22';
+    browser.inputEvents.input({ isComposing: false });
+    await browser.flush();
+
+    browser.setSubtitleLanguage('Danish');
+    browser.formEvents.change({ target: { name: 'subtitle_language' } });
+    assert.equal(browser.timers.size, 1);
+    await browser.flush();
+
+    assert.equal(browser.fetches.length, 2);
+    const url = new URL(browser.fetches[1].url);
+    assert.equal(url.searchParams.get('q'), '22');
+    assert.equal(url.searchParams.get('subtitle_language'), 'Danish');
+    assert.equal(browser.replaced.at(-1).selector, '[data-browse-saved-filters]');
+    assert.equal(browser.status.visible, false);
 });
