@@ -229,7 +229,7 @@
                             $familyRows = $family['torrents'] ?? collect([$primary])->merge($family['alternatives']);
                         @endphp
                         <section class="px-3 py-3">
-                            <div class="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/20" aria-label="Scrollable release versions table">
+                            <div class="nextgn-results-viewport overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/20" aria-label="Release versions">
                                 <table class="nextgn-results-table w-full text-sm">
                                     <thead class="bg-slate-950/60 text-[11px] uppercase tracking-wide text-slate-500">
                                         <tr>
@@ -280,7 +280,7 @@
                                                 <td data-label="Leech" class="px-3 py-1.5 text-right align-top font-mono text-sm text-amber-300" aria-label="{{ $leechersFormatted }} leechers">{{ $leechersFormatted }}</td>
                                                 <td data-label="Snatches" class="px-3 py-1.5 text-right align-top font-mono text-sm text-slate-300" aria-label="{{ $completedFormatted }} snatches">{{ $completedFormatted }}</td>
                                                 <td data-label="Added" class="whitespace-nowrap px-3 py-1.5 text-right align-top font-mono text-[11px] text-slate-400">{{ $uploadedDate }}</td>
-                                                <td data-label="Actions" class="px-3 py-1.5 text-right align-top">
+                                                <td data-label="Download" class="px-3 py-1.5 text-right align-top">
                                                     @if ($canDownload)
                                                     <a href="{{ route('torrents.download', $torrent) }}" class="inline-flex rounded-md border border-slate-700 px-2 py-0.5 text-xs font-semibold text-cyan-100 hover:border-brand" aria-label="Download {{ $torrent->name }}">Download</a>
                                                     @else
@@ -307,7 +307,7 @@
                     @endforelse
                 </div>
             @else
-                <div class="overflow-x-auto" aria-label="Scrollable torrent results table">
+                <div class="nextgn-results-viewport overflow-x-auto" aria-label="Torrent results">
                     <table class="nextgn-results-table w-full divide-y divide-slate-800 text-sm">
                         <thead class="bg-slate-900/80 text-[11px] uppercase tracking-wide text-slate-500">
                             <tr>
@@ -356,7 +356,7 @@
                                     <td data-label="Leech" class="px-3 py-1.5 text-right align-top font-mono text-sm text-amber-300" aria-label="{{ $leechersFormatted }} leechers">{{ $leechersFormatted }}</td>
                                     <td data-label="Snatches" class="px-3 py-1.5 text-right align-top font-mono text-sm text-slate-300" aria-label="{{ $completedFormatted }} snatches">{{ $completedFormatted }}</td>
                                     <td data-label="Added" class="whitespace-nowrap px-3 py-1.5 text-right align-top font-mono text-[11px] text-slate-400">{{ $uploadedDate }}</td>
-                                    <td data-label="Actions" class="px-3 py-1.5 text-right align-top">
+                                    <td data-label="Download" class="px-3 py-1.5 text-right align-top">
                                         @if ($canDownload)
                                                     <a href="{{ route('torrents.download', $torrent) }}" class="inline-flex rounded-md border border-slate-700 px-2 py-0.5 text-xs font-semibold text-cyan-100 hover:border-brand" aria-label="Download {{ $torrent->name }}">Download</a>
                                                     @else

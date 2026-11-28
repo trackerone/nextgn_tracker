@@ -60,3 +60,89 @@
     white-space: nowrap;
     overflow-wrap: normal;
 }
+// On tablet and phone widths, the full seven-column release table is difficult
+// to scan and requires horizontal scrolling. Keep semantic table markup but
+// present each release as a compact two-column summary instead.
+@media (max-width: 1199px) {
+    .nextgn-browse-page .nextgn-results-viewport {
+        overflow-x: visible;
+    }
+
+    .nextgn-browse-page .nextgn-results-table,
+    .nextgn-browse-page .nextgn-results-table tbody {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .nextgn-browse-page .nextgn-results-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .nextgn-browse-page .nextgn-results-table tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: .75rem;
+        row-gap: .25rem;
+        min-width: 0;
+        padding: .75rem;
+        border-bottom: 1px solid rgb(51 65 85 / .5);
+    }
+
+    .nextgn-browse-page .nextgn-results-table tr:last-child {
+        border-bottom: 0;
+    }
+
+    .nextgn-browse-page .nextgn-results-table td {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: .25rem .5rem;
+        min-width: 0;
+        width: 100%;
+        padding: .125rem 0;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    .nextgn-browse-page .nextgn-results-table td.nextgn-release-name {
+        display: block;
+        grid-column: 1 / -1;
+        padding-bottom: .5rem;
+        text-align: left;
+    }
+
+    .nextgn-browse-page .nextgn-results-table td[data-label]::before {
+        content: attr(data-label);
+        flex: none;
+        color: rgb(148 163 184);
+        font-size: .6875rem;
+        font-weight: 600;
+        letter-spacing: .035em;
+        text-transform: uppercase;
+    }
+
+    .nextgn-browse-page .nextgn-results-table td[data-label="Download"] {
+        grid-column: 1 / -1;
+        align-items: center;
+        margin-top: .375rem;
+        padding-top: .5rem;
+        border-top: 1px solid rgb(51 65 85 / .4);
+    }
+
+    .nextgn-browse-page .nextgn-results-table td[colspan] {
+        display: block;
+        grid-column: 1 / -1;
+        text-align: center;
+    }
+}
+
