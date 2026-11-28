@@ -18,7 +18,7 @@
         <header class="relative z-40 border-b border-slate-800 bg-slate-950/90 backdrop-blur md:sticky md:top-0">
             <div class="nextgn-site-width flex flex-col gap-2 py-2 sm:gap-4 sm:py-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-                    <a href="{{ route('home') }}" class="group inline-flex items-center gap-2 sm:gap-3" aria-label="{{ config('app.name', 'NEXTGN') }} dashboard">
+                    <a href="{{ route('home') }}" class="group inline-flex items-center gap-2 sm:gap-3" aria-label="{{ config('app.name', 'NEXTGN') }} home">
                         <span class="grid h-8 w-8 place-items-center rounded-lg sm:h-10 sm:w-10 sm:rounded-2xl bg-brand text-sm font-black text-slate-950 shadow-lg shadow-brand/20">NG</span>
                         <span>
                             <span class="block text-base font-semibold leading-tight text-white">{{ config('app.name', 'NEXTGN') }}</span>
@@ -92,7 +92,7 @@
                                 : 'text-rose-300');
                     @endphp
                     <nav class="flex flex-wrap items-center gap-0.5 sm:gap-1" aria-label="Primary navigation">
-                        <a href="{{ route('home') }}" class="{{ $navLink }} {{ request()->routeIs('home') ? $activeNavLink : $inactiveNavLink }}">Dashboard</a>
+                        <a href="{{ route('home') }}" class="{{ $navLink }} {{ request()->routeIs('home') ? $activeNavLink : $inactiveNavLink }}">Home</a>
                         @if (\App\Services\PermissionService::allow(auth()->user(), 'torrent.browse'))
                         <a href="{{ route('torrents.index') }}" class="{{ $navLink }} {{ request()->routeIs('torrents.index', 'torrents.show') ? $activeNavLink : $inactiveNavLink }}">Browse</a>
                         @endif

@@ -106,7 +106,7 @@ final class HomeVisibilityAndPermissionsTest extends TestCase
         $this->get(route('pm.index'))->assertForbidden();
     }
 
-    public function test_individual_message_override_hides_only_messages_from_dashboard(): void
+    public function test_home_does_not_duplicate_forum_or_private_inbox_even_when_available(): void
     {
         $sysop = User::factory()->create(['role' => User::ROLE_SYSOP]);
         $member = User::factory()->create();
@@ -120,8 +120,10 @@ final class HomeVisibilityAndPermissionsTest extends TestCase
 
         $this->actingAs($member)->get(route('home'))
             ->assertOk()
-            ->assertSee($topic->title)
-            ->assertSee($other->name);
+            ->assertDontSee($topic->title)
+            ->assertDontSee($other->name)
+            ->assertSee(route('topics.index'))
+            ->assertSee(route('pm.index'));
 
         $this->actingAs($sysop)->post(route('sysop.permissions.users.update'), [
             'user_identifier' => (string) $member->id,
@@ -132,10 +134,51 @@ final class HomeVisibilityAndPermissionsTest extends TestCase
 
         $this->actingAs($member)->get(route('home'))
             ->assertOk()
-            ->assertSee($topic->title)
-            ->assertSee('Forum pulse')
+            ->assertDontSee($topic->title)
+            ->assertDontSee('Forum pulse')
             ->assertDontSee($other->name)
-            ->assertDontSee('Private messages');
+            ->assertDontSee('Private messages')
+            ->assertDontSee(route('pm.index'));
         $this->get(route('pm.index'))->assertForbidden();
     }
+    public function test_home_search_hands_query_to_browse_and_keeps_unrelated_sections_off_the_page(): void
+    {
+        $member = User::factory()->create();
+        $release = Torrent::factory()->create(['name' => 'Focused Home Visible Release']);
+
+        $response = $this->actingAs($member)->get(route('home'))->assertOk();
+        $response->assertSee('Find your next release')
+            ->assertSee('name="q"', false)
+            ->assertSee('method="GET"', false)
+            ->assertSee('action="'.route('torrents.index').'"', false)
+            ->assertSee($release->name)
+            ->assertDontSee('Tracker quick start')
+            ->assertDontSee('Forum pulse')
+            ->assertDontSee('Private messages')
+            ->assertDontSee('Ratio context')
+            ->assertDontSee('Upload release');
+
+        $this->get(route('torrents.index', ['q' => 'Focused Home']))
+            ->assertOk()
+            ->assertSee($release->name);
+    }
+
+    public function test_home_without_browse_access_has_no_search_or_library_data(): void
+    {
+        $member = User::factory()->create();
+        $release = Torrent::factory()->create(['name' => 'Library Content Not Allowed']);
+
+        \App\Models\UserPermissionOverride::query()->updateOrCreate(
+            ['user_id' => $member->getKey(), 'permission' => 'torrent.browse'],
+            ['allowed' => false],
+        );
+
+        $response = $this->actingAs($member)->get(route('home'))->assertOk();
+        $response->assertSee('Library browsing is not available')
+            ->assertDontSee('name="q"', false)
+            ->assertDontSee('Browse all releases')
+            ->assertDontSee($release->name);
+        $this->get(route('torrents.index'))->assertForbidden();
+    }
+
 }

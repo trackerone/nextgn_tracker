@@ -1,210 +1,93 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard — '.config('app.name'))
+@section('title', 'Home — '.config('app.name'))
 
 @section('meta')
     <meta name="robots" content="noindex, nofollow">
 @endsection
 
 @section('content')
-    <div class="min-w-0 space-y-8 [overflow-wrap:anywhere]">
-        <section class="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/80 shadow-2xl shadow-slate-950/40">
-            <div class="grid gap-6 p-6 lg:grid-cols-[1.5fr_1fr] lg:p-8">
-                <div class="space-y-5">
-                    <span class="inline-flex rounded-full border border-brand/30 bg-brand/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-brand">Private community tracker</span>
-                    <div>
-                        <h1 class="text-3xl font-semibold tracking-tight text-white md:text-4xl">Dashboard</h1>
-                        <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300 md:text-base">
-                            @if ($canBrowse)
-                                Browse verified releases, follow titles you care about, and stay close to community discussions from one focused dashboard.
-                            @else
-                                Manage your account and access the community features available to your member class.
-                            @endif
-                        </p>
-                    </div>
-                    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                        @if ($canBrowse)
-                        <a href="{{ route('torrents.index') }}" class="inline-flex justify-center rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-slate-950 shadow-lg shadow-brand/20">Browse torrents</a>
-                        @endif
-                        @if ($canUpload)
-                            <a href="{{ route('torrents.upload') }}" class="inline-flex justify-center rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100 hover:border-brand/60">Upload release</a>
-                        @endif
-                        @if ($canForum || $canMessages)
-                            <a href="#community" class="inline-flex justify-center rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100 hover:border-brand/60">Community activity</a>
-                        @endif
-                    </div>
-                </div>
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                    <div class="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Ratio context</p>
-                        <p class="mt-2 text-2xl font-semibold text-white">
-                            @if ($userStats['ratio'] === null)
-                                &infin;
-                            @else
-                                {{ number_format($userStats['ratio'], 2) }}
-                            @endif
-                        </p>
-                        <p class="mt-1 text-xs text-slate-400">Class: {{ $userStats['class'] }} · Up {{ number_format($userStats['uploaded'] / (1024 ** 3), 2) }} GB · Down {{ number_format($userStats['downloaded'] / (1024 ** 3), 2) }} GB</p>
-                    </div>
-                    <div class="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">What needs attention</p>
-                        <div class="mt-3 grid gap-2 text-sm text-slate-300">
-                            @if ($canBrowse)
-                            <a href="{{ route('my.follows') }}" class="flex items-center justify-between rounded-xl bg-slate-900/80 px-3 py-2 hover:text-white">
-                                <span>New follow matches</span>
-                                <strong class="text-emerald-300">{{ $followNewCount }}</strong>
-                            </a>
-                            @endif
-                            @if ($canUpload)
-                            <a href="{{ route('my.uploads') }}" class="flex items-center justify-between rounded-xl bg-slate-900/80 px-3 py-2 hover:text-white">
-                                <span>Your pending uploads</span>
-                                <strong class="text-amber-300">{{ $myOpenUploads }}</strong>
-                            </a>
-                            @endif
-                            @if ($pendingModerationCount !== null)
-                                <a href="{{ route('moderation.uploads') }}" class="flex items-center justify-between rounded-xl bg-slate-900/80 px-3 py-2 hover:text-white">
-                                    <span>Moderation queue</span>
-                                    <strong class="text-brand">{{ $pendingModerationCount }}</strong>
-                                </a>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-
-        @if ($canBrowse)
-        <details class="rounded-2xl border border-brand/30 bg-brand/10 p-5">
-            <summary class="cursor-pointer text-sm font-semibold text-slate-200">Tracker quick start</summary>
-            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-brand">Core tracker path</p>
-                    <h2 class="mt-2 text-xl font-semibold text-white">Start with the ordinary tracker path</h2>
-                    <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-300">Browse a release, inspect its detail page, decide from the swarm and download state, then download, follow, or contribute your own clean upload.</p>
-                </div>
-                <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                    <a href="{{ route('torrents.index') }}" class="inline-flex rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-slate-950">Browse torrents</a>
-                    @if ($canUpload)
-                        <a href="{{ route('torrents.upload') }}" class="inline-flex rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100 hover:border-brand/60">Upload release</a>
-                        <a href="{{ route('my.uploads') }}" class="inline-flex rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-100 hover:border-brand/60">My uploads</a>
-                    @endif
-                </div>
-            </div>
-            <ol class="mt-5 grid gap-3 text-sm text-slate-300 md:grid-cols-5">
-                <li class="rounded-xl border border-slate-800 bg-slate-950/40 p-3"><span class="font-semibold text-white">1. Browse</span><br>Use search or core filters.</li>
-                <li class="rounded-xl border border-slate-800 bg-slate-950/40 p-3"><span class="font-semibold text-white">2. Compare</span><br>Pick a clean version.</li>
-                <li class="rounded-xl border border-slate-800 bg-slate-950/40 p-3"><span class="font-semibold text-white">3. Check details</span><br>Review metadata and ratio status.</li>
-                <li class="rounded-xl border border-slate-800 bg-slate-950/40 p-3"><span class="font-semibold text-white">4. Download</span><br>Use the personalized .torrent file.</li>
-                <li class="rounded-xl border border-slate-800 bg-slate-950/40 p-3"><span class="font-semibold text-white">5. Follow</span><br>Save updates with metadata.</li>
-            </ol>
-        </details>
-
-        @endif
-
-        <section class="grid gap-4 md:grid-cols-2">
-            @if ($canUpload)
-            <article class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 class="text-base font-semibold text-white">Contribute</h2>
-                <p class="mt-2 text-sm leading-6 text-slate-400">Upload with clear metadata, then track moderation feedback and publication status from your uploads page.</p>
-                <a href="{{ route('my.uploads') }}" class="mt-4 inline-flex text-sm font-semibold text-brand hover:text-brand/80">View my uploads →</a>
-            </article>
-            @endif
-            @if ($canForum || $canMessages)
-            <article class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-                <h2 class="text-base font-semibold text-white">Connect</h2>
-                @if ($canForum && $canMessages)
-                    <p class="mt-2 text-sm leading-6 text-slate-400">Forum topics and private messages keep requests, release notes, and community coordination close to the tracker.</p>
-                @elseif ($canForum)
-                    <p class="mt-2 text-sm leading-6 text-slate-400">Follow community topics and discussions in the forum.</p>
-                @else
-                    <p class="mt-2 text-sm leading-6 text-slate-400">Keep in touch with other members through private messages.</p>
-                @endif
-                <a href="#community" class="mt-4 inline-flex text-sm font-semibold text-brand hover:text-brand/80">See activity →</a>
-            </article>
-            @endif
-        </section>
-
-        <section id="activity" class="grid grid-cols-1 gap-6 {{ $canForum || $canMessages ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : '' }}">
+<div class="min-w-0 space-y-6 [overflow-wrap:anywhere]">
+    <section aria-labelledby="home-title" class="rounded-2xl border border-slate-800 bg-slate-900/75 px-5 py-6 sm:px-8 sm:py-9">
+        <div class="max-w-4xl">
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-brand">NEXTGN · Discover</p>
+            <h1 id="home-title" class="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-4xl">Find your next release</h1>
+            <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300">Search the library or see what has just been added. Use Browse for filters, release details and downloads.</p>
             @if ($canBrowse)
-            <div class="rounded-2xl border border-slate-800 bg-slate-900/70">
-                <div class="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-                    <div>
-                        <h2 class="text-lg font-semibold text-white">Recent torrents</h2>
-                        <p class="text-xs text-slate-400">Latest visible releases from the community.</p>
+                <form method="GET" action="{{ route('torrents.index') }}" role="search" class="mt-6 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
+                    <div class="min-w-0 flex-1">
+                        <label for="home-search" class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-400">Search releases</label>
+                        <input id="home-search" name="q" type="search" maxlength="255" placeholder="Title, year or release name"
+                               class="w-full min-w-0 rounded-xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand">
                     </div>
-                    <a href="{{ route('torrents.index') }}" class="text-sm font-semibold text-brand hover:text-brand/80">Browse all</a>
-                </div>
-                <div class="divide-y divide-slate-800">
-                    @forelse ($recentTorrents as $torrent)
-                        <a href="{{ route('torrents.show', $torrent) }}" class="grid grid-cols-1 gap-2 px-5 py-4 hover:bg-slate-800/40 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                            <div>
-                                <p class="font-semibold text-white">{{ $torrent->name }}</p>
-                                <p class="mt-1 text-xs text-slate-400">{{ $torrent->category?->name ?? 'Uncategorized' }} · {{ $torrent->uploader?->name ?? 'Unknown uploader' }} · {{ optional($torrent->uploadedAtForDisplay())->diffForHumans() ?? 'Recently' }}</p>
-                            </div>
-                            <div class="flex flex-wrap gap-3 text-xs sm:justify-end">
-                                <span class="text-emerald-300">{{ number_format($torrent->seeders) }} seed</span>
-                                <span class="text-amber-300">{{ number_format($torrent->leechers) }} leech</span>
-                                @if ((bool) ($torrent->is_freeleech ?? false))
-                                    <span class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-200">Freeleech</span>
-                                @endif
-                            </div>
-                        </a>
-                    @empty
-                        <div class="px-5 py-8 text-center text-sm text-slate-400">
-                            No visible torrents yet. Approved uploads will appear here. Browse again later or submit a clean release if you have upload access.
-                        </div>
-                    @endforelse
-                </div>
-            </div>
-
+                    <button type="submit" class="rounded-xl bg-brand px-6 py-3 text-sm font-semibold text-slate-950 hover:opacity-90">Search</button>
+                </form>
+                <a href="{{ route('torrents.index') }}" class="mt-4 inline-flex text-sm font-semibold text-brand hover:text-brand/80">Browse all releases →</a>
+            @else
+                <p class="mt-5 text-sm text-slate-400">Library browsing is not available for your account.</p>
+                <a href="{{ route('account.index') }}" class="mt-3 inline-flex text-sm font-semibold text-brand hover:text-brand/80">Open my account →</a>
             @endif
+        </div>
+    </section>
 
-            @if ($canForum || $canMessages)
-            <div id="community" class="space-y-6">
-                @if ($canForum)
-                <div class="rounded-2xl border border-slate-800 bg-slate-900/70">
-                    <div class="border-b border-slate-800 px-5 py-4">
-                        <h2 class="text-lg font-semibold text-white">Forum pulse</h2>
-                        <p class="text-xs text-slate-400">Recent community topics and replies.</p>
-                    </div>
-                    <div class="divide-y divide-slate-800">
-                        @forelse ($recentTopics as $topic)
-                            <div class="px-5 py-4">
-                                <p class="font-semibold text-white">{{ $topic->title }}</p>
-                                <p class="mt-1 text-xs text-slate-400">{{ $topic->posts_count }} posts · {{ $topic->author?->name ?? 'Unknown member' }} · {{ optional($topic->updated_at)->diffForHumans() }}</p>
-                            </div>
-                        @empty
-                            <div class="px-5 py-8 text-center text-sm text-slate-400">No forum activity yet. Start with a release note, request, or introduction.</div>
-                        @endforelse
-                    </div>
-                </div>
-
+    @if ($followNewCount > 0 || $myOpenUploads > 0 || ($pendingModerationCount !== null && $pendingModerationCount > 0))
+        <section aria-labelledby="home-attention-title" class="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 sm:p-5">
+            <h2 id="home-attention-title" class="text-base font-semibold text-white">Needs your attention</h2>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                @if ($followNewCount > 0)
+                    <a href="{{ route('my.follows') }}" class="flex items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950/50 px-4 py-3 text-sm text-slate-200 hover:border-brand/60">
+                        <span>New matches for followed titles</span><strong class="shrink-0 text-emerald-300">{{ $followNewCount }}</strong>
+                    </a>
                 @endif
-                @if ($canMessages)
-                <div id="messages" class="rounded-2xl border border-slate-800 bg-slate-900/70">
-                    <div class="border-b border-slate-800 px-5 py-4">
-                        <h2 class="text-lg font-semibold text-white">Private messages</h2>
-                        <p class="text-xs text-slate-400">Recent conversations connected to your account.</p>
-                    </div>
-                    <div class="divide-y divide-slate-800">
-                        @forelse ($recentConversations as $conversation)
-                            @php
-                                $currentUserId = (int) auth()->id();
-                                $otherParticipant = (int) $conversation->user_a_id === $currentUserId ? $conversation->userB : $conversation->userA;
-                            @endphp
-                            <div class="px-5 py-4">
-                                <p class="font-semibold text-white">{{ $otherParticipant?->name ?? 'Unknown member' }}</p>
-                                <p class="mt-1 text-xs text-slate-400">Last message {{ optional($conversation->last_message_at)->diffForHumans() ?? 'not recorded' }}</p>
-                            </div>
-                        @empty
-                            <div class="px-5 py-8 text-center text-sm text-slate-400">No private messages yet. Conversations will appear here once members contact each other.</div>
-                        @endforelse
-                    </div>
-                </div>
+                @if ($myOpenUploads > 0)
+                    <a href="{{ route('my.uploads') }}" class="flex items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950/50 px-4 py-3 text-sm text-slate-200 hover:border-brand/60">
+                        <span>My uploads awaiting review</span><strong class="shrink-0 text-amber-300">{{ $myOpenUploads }}</strong>
+                    </a>
+                @endif
+                @if ($pendingModerationCount !== null && $pendingModerationCount > 0)
+                    <a href="{{ route('moderation.uploads') }}" class="flex items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-950/50 px-4 py-3 text-sm text-slate-200 hover:border-brand/60">
+                        <span>Uploads awaiting moderation</span><strong class="shrink-0 text-brand">{{ $pendingModerationCount }}</strong>
+                    </a>
                 @endif
             </div>
-            @endif
         </section>
-    </div>
+    @endif
+
+    @if ($canBrowse)
+        <section aria-labelledby="home-new-title" class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60">
+            <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-4 sm:px-5">
+                <div>
+                    <h2 id="home-new-title" class="text-lg font-semibold text-white">New in the library</h2>
+                    <p class="mt-1 text-xs text-slate-400">Six latest visible releases. Browse has the full catalog and filters.</p>
+                </div>
+                <a href="{{ route('torrents.index') }}" class="shrink-0 text-sm font-semibold text-brand hover:text-brand/80">See all →</a>
+            </header>
+            <div class="divide-y divide-slate-800">
+                @forelse ($recentTorrents as $torrent)
+                    <a href="{{ route('torrents.show', $torrent) }}" class="flex min-w-0 flex-col gap-2 px-4 py-3 transition hover:bg-slate-800/40 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5">
+                        <div class="min-w-0 flex-1">
+                            <h3 class="break-words text-sm font-semibold leading-5 text-white">{{ $torrent->name }}</h3>
+                            <p class="mt-1 text-xs text-slate-400">
+                                {{ $torrent->category?->name ?? 'Uncategorized' }}
+                                @if ($torrent->metadata?->year)
+                                    · {{ $torrent->metadata->year }}
+                                @endif
+                                · {{ \Illuminate\Support\Number::fileSize((int) $torrent->size_bytes) }}
+                            </p>
+                        </div>
+                        <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:justify-end">
+                            <span class="text-emerald-300">{{ number_format($torrent->seeders) }} seed</span>
+                            <span class="text-amber-300">{{ number_format($torrent->leechers) }} leech</span>
+                            @if ((bool) $torrent->is_freeleech)
+                                <span class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-200">Freeleech</span>
+                            @endif
+                        </div>
+                    </a>
+                @empty
+                    <div class="px-5 py-8 text-sm text-slate-400">No approved releases yet. New additions will appear here as they are published.</div>
+                @endforelse
+            </div>
+        </section>
+    @endif
+</div>
 @endsection

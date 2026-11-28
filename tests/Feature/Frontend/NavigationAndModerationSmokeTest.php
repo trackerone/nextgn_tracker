@@ -38,23 +38,24 @@ final class NavigationAndModerationSmokeTest extends TestCase
         $response->assertDontSeeText('Staff moderation');
     }
 
-    public function test_dashboard_shows_conservative_core_tracker_orientation(): void
+    public function test_home_prioritizes_search_without_duplicate_account_or_community_dashboard(): void
     {
         $user = User::factory()->create();
 
         $response = $this->actingAs($user)->get(route('home'));
 
         $response->assertOk();
-        $response->assertSeeText('Core tracker path');
-        $response->assertSeeText('ordinary tracker path');
-        $response->assertSeeText('Browse torrents');
-        $response->assertDontSeeText('Upload release');
+        $response->assertSeeText('Find your next release');
+        $response->assertSeeText('Browse all releases');
+        $response->assertDontSeeText('Tracker quick start');
+        $response->assertDontSeeText('Community activity');
+        $response->assertDontSeeText('Ratio context');
         $response->assertDontSeeText('My uploads');
 
         $uploader = User::factory()->create(['role' => User::ROLE_UPLOADER]);
         $uploaderResponse = $this->actingAs($uploader)->get(route('home'));
-        $uploaderResponse->assertSeeText('Upload release');
-        $uploaderResponse->assertSeeText('My uploads');
+        $uploaderResponse->assertOk()->assertSee('href="'.route('torrents.upload').'"', false);
+        $uploaderResponse->assertDontSeeText('Tracker quick start');
     }
 
     public function test_staff_moderation_page_renders_and_non_staff_is_forbidden(): void

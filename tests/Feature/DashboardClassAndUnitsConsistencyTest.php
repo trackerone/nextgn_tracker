@@ -13,7 +13,7 @@ final class DashboardClassAndUnitsConsistencyTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_home_account_and_ratio_details_use_the_same_tenure_aware_class_and_gb_units(): void
+    public function test_header_account_and_ratio_details_use_consistent_class_and_gb_units(): void
     {
         $sysop = User::factory()->create(['role' => User::ROLE_SYSOP]);
         $member = User::factory()->create([
@@ -41,10 +41,11 @@ final class DashboardClassAndUnitsConsistencyTest extends TestCase
         $this->actingAs($member);
 
         $home = $this->get(route('home'))->assertOk();
-        $home->assertSee('Class: Newbie')
-            ->assertSee('Up 112.00 GB')
-            ->assertSee('Down 8.00 GB')
-            ->assertSee('14.00')
+        $home->assertSee('>Newbie</span>', false)
+            ->assertSee('R 14.00')
+            ->assertDontSee('Class: Newbie')
+            ->assertDontSee('Up 112.00 GB')
+            ->assertDontSee('Down 8.00 GB')
             ->assertDontSee('Class: Elite')
             ->assertDontSee('120,259,084,288 B')
             ->assertDontSee('8,589,934,592 B')
@@ -62,11 +63,11 @@ final class DashboardClassAndUnitsConsistencyTest extends TestCase
             ->assertSee('Newbie');
 
         $this->get(route('home'))->assertOk()
-            ->assertSee('Class: Newbie')
+            ->assertSee('>Newbie</span>', false)
             ->assertDontSee('Welcome back');
     }
 
-    public function test_dashboard_class_still_uses_ratio_only_when_tenure_is_disabled(): void
+    public function test_header_class_still_uses_ratio_only_when_tenure_is_disabled(): void
     {
         $member = User::factory()->create(['created_at' => now()->subDays(3)]);
         UserStat::query()->create([
@@ -76,9 +77,9 @@ final class DashboardClassAndUnitsConsistencyTest extends TestCase
         ]);
 
         $this->actingAs($member)->get(route('home'))->assertOk()
-            ->assertSee('Class: Elite')
-            ->assertSee('Up 112.00 GB')
-            ->assertSee('Down 8.00 GB')
+            ->assertSee('>Elite</span>', false)
+            ->assertSee('R 14.00')
+            ->assertDontSee('Class: Elite')
             ->assertDontSee('Welcome back');
     }
 }
