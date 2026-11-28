@@ -180,5 +180,4 @@ final class HomeVisibilityAndPermissionsTest extends TestCase
             ->assertDontSee($release->name);
         $this->get(route('torrents.index'))->assertForbidden();
     }
-
 }
