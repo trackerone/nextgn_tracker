@@ -185,6 +185,30 @@ final class TorrentMetadataExtractor
         // Treat those trailing periods as separators without splitting locale
         // codes such as pt-BR or inventing values for unrecognized labels.
         $declared = preg_replace('/(?<=\\p{L})\\.(?=\\s|$)/u', ', ', $declared) ?? $declared;
+
+        // Some legacy NFOs separate ISO-like abbreviations only by spaces:
+        // "DAN FIN NOR SWE". Split *only* when every token is a recognized
+        // short language code, so multiword names and unknown declarations
+        // remain intact for moderation rather than being misinterpreted.
+        $parts = preg_split('/\\s+/u', $declared) ?: [];
+        if (count($parts) > 1) {
+            $allShortCodes = true;
+            foreach ($parts as $part) {
+                $codes = SubtitleLanguageMatcher::codes($part);
+                if (preg_match('/^[A-Za-z]{2,3}$/D', $part) !== 1
+                    || count($codes) !== 1
+                    || ! in_array($codes[0], ['da', 'sv', 'no', 'fi', 'en', 'de', 'fr', 'es', 'nl', 'pl', 'pt'], true)) {
+                    $allShortCodes = false;
+
+                    break;
+                }
+            }
+
+            if ($allShortCodes) {
+                $declared = implode(', ', $parts);
+            }
+        }
+
         $languages = SubtitleLanguageMatcher::codes($declared);
 
         return $languages === [] ? 'unspecified' : implode(', ', $languages);
