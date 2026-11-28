@@ -16,6 +16,9 @@
         $moderationMetadataReview = $moderationMetadataReview ?? [];
     @endphp
     <div class="space-y-8">
+        @error('subtitle_metadata')
+            <p role="alert" class="rounded-xl border border-rose-600/60 bg-rose-950/30 p-3 text-sm text-rose-200">{{ $message }}</p>
+        @enderror
         <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
                 <p class="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-400">Staff moderation</p>
@@ -64,6 +67,8 @@
                             $releaseAdvice = $releaseAdviceByTorrent[$torrent->id] ?? [];
                             $metadataBadges = $metadataBadgesByTorrent[$torrent->id] ?? [];
                             $review = $moderationMetadataReview[$torrent->id] ?? ['needs_review' => false, 'labels' => []];
+                            $subtitleMismatch = in_array('dksubs_subtitle_mismatch', $review['issues'] ?? [], true);
+                            $subtitleMetadataBlank = blank($torrent->metadata?->subtitle_language) && blank($torrent->metadata?->subtitles);
                             $hasNfo = is_string($metadata['nfo'] ?? null) && trim((string) $metadata['nfo']) !== '';
                             $hasDescription = trim((string) ($torrent->description ?? '')) !== '';
                             $statusLabel = ucfirst(str_replace('_', ' ', $torrent->status->value));
@@ -143,7 +148,17 @@
                                     @can('publish', $torrent)
                                     <form method="POST" action="{{ route('staff.torrents.approve', $torrent) }}" data-submit-label="Publishing…">
                                         @csrf
-                                        <button type="submit" class="w-full rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-300">Approve and publish</button>
+                                        @if ($subtitleMismatch && $subtitleMetadataBlank)
+                                            <label class="flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-100">
+                                                <input type="checkbox" name="confirm_danish_subtitles" value="1" required class="mt-0.5">
+                                                I verified Danish subtitles. Save DA in metadata before publishing.
+                                            </label>
+                                        @endif
+                                        @if ($subtitleMismatch && ! $subtitleMetadataBlank)
+                                            <p class="text-xs text-rose-200">Subtitle metadata conflicts with DKSUBS. Reject for correction before publishing.</p>
+                                        @else
+                                            <button type="submit" class="w-full rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-300">Approve and publish</button>
+                                        @endif
                                     </form>
                                     @endcan
                                     @can('reject', $torrent)

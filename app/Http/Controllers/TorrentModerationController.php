@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Actions\Torrents\PublishTorrentAction;
 use App\Actions\Torrents\RejectTorrentAction;
 use App\Exceptions\InvalidTorrentStatusTransitionException;
+use App\Exceptions\UnverifiedTorrentSubtitleMetadataException;
 use App\Http\Requests\ModerateTorrentRequest;
 use App\Http\Resources\Support\TorrentMetadataView;
 use App\Models\SecurityAuditLog;
@@ -128,7 +129,11 @@ class TorrentModerationController extends Controller
         $user = $request->user();
 
         try {
-            $this->publishTorrentAction->execute($torrent, $user);
+            $this->publishTorrentAction->execute($torrent, $user, $request->boolean('confirm_danish_subtitles'));
+        } catch (UnverifiedTorrentSubtitleMetadataException $exception) {
+            return redirect()
+                ->route('staff.torrents.moderation.index')
+                ->withErrors(['subtitle_metadata' => $exception->getMessage()]);
         } catch (InvalidTorrentStatusTransitionException) {
             SecurityAuditLog::logAndWarn($user, 'torrent.moderation.invalid_transition', [
                 'torrent_id' => $torrent->getKey(),

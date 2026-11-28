@@ -6,11 +6,13 @@ namespace App\Actions\Torrents;
 
 use App\Enums\TorrentStatus;
 use App\Exceptions\InvalidTorrentStatusTransitionException;
+use App\Exceptions\UnverifiedTorrentSubtitleMetadataException;
 use App\Jobs\EnrichTorrentExternalMetadata;
 use App\Jobs\MatchTorrentWatchPresets;
 use App\Models\Torrent;
 use App\Models\User;
 use App\Services\Metadata\ExternalMetadataConfig;
+use App\Support\Languages\SubtitleLanguageMatcher;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -20,13 +22,39 @@ final class PublishTorrentAction
         private readonly ExternalMetadataConfig $metadataConfig,
     ) {}
 
-    public function execute(Torrent $torrent, User $moderator): Torrent
+    public function execute(Torrent $torrent, User $moderator, bool $confirmDanishSubtitles = false): Torrent
     {
         if (! $torrent->status->isModeratable()) {
             throw InvalidTorrentStatusTransitionException::fromStatus(
                 $torrent->status->value,
                 TorrentStatus::Published->value,
             );
+        }
+
+        // DKSUBS is a review cue, never permission to silently alter a
+        // published torrent's metadata or invent subtitles during RSS reads.
+        if (SubtitleLanguageMatcher::hasDanishMarker((string) $torrent->name)) {
+            $metadata = $torrent->metadata()->first();
+            $primary = (string) ($metadata?->subtitle_language ?? '');
+            $subtitles = (string) ($metadata?->subtitles ?? '');
+
+            if (! SubtitleLanguageMatcher::matches('da', $primary.','.$subtitles)) {
+                if (trim($primary) !== '' || trim($subtitles) !== '') {
+                    throw new UnverifiedTorrentSubtitleMetadataException(
+                        'The release name says DKSUBS but the registered subtitle metadata does not include Danish. Resolve the conflict before approving.'
+                    );
+                }
+
+                if (! $confirmDanishSubtitles) {
+                    throw new UnverifiedTorrentSubtitleMetadataException(
+                        'The release name says DKSUBS but subtitle metadata is empty. Verify Danish subtitles and explicitly confirm before approving.'
+                    );
+                }
+
+                // Authorized moderator explicitly verified the subtitle claim.
+                // Persist a canonical value before publishing and notifying.
+                $torrent->metadata()->updateOrCreate([], ['subtitles' => 'da']);
+            }
         }
 
         $now = Carbon::now();
