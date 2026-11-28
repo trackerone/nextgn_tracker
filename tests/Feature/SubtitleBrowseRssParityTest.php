@@ -62,6 +62,23 @@ final class SubtitleBrowseRssParityTest extends TestCase
         }
     }
 
+    public function test_hyphenated_subtitle_locale_does_not_break_browse_or_rss(): void
+    {
+        $member = $this->rssUser();
+        $match = Torrent::factory()->create(['name' => '22.Brazilian.Portuguese.Release']);
+        TorrentMetadata::query()->create(['torrent_id' => $match->id, 'subtitles' => 'pt-BR']);
+        $other = Torrent::factory()->create(['name' => '22.Other.Portuguese.Release']);
+        TorrentMetadata::query()->create(['torrent_id' => $other->id, 'subtitles' => 'pt-PT']);
+
+        $this->actingAs($member)->get(route('torrents.index', [
+            'q' => '22', 'subtitle_language' => 'pt-BR', 'grouped' => '0',
+        ]))->assertOk()->assertSee($match->name)->assertDontSee($other->name);
+
+        $this->get(route('rss.feed', [
+            'token' => $member->rss_token, 'q' => '22', 'subtitle_language' => 'pt-BR',
+        ]))->assertOk()->assertSee($match->name)->assertDontSee($other->name);
+    }
+
     public function test_dksubs_release_without_metadata_does_not_silently_claim_danish(): void
     {
         $member = $this->rssUser();
