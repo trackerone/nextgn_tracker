@@ -119,10 +119,22 @@ final class OperationsProbe
             // Keep stable incident IDs while reading the authoritative
             // enabled-review key. A disabled HnR policy needs no evaluator,
             // and must not retain an obsolete stale-run incident.
-            if ($jobKey === 'hnr:evaluate' && $this->hnrSettings->enabled() === false) {
-                $checks[] = $this->check('job:hnr:evaluate', $label, 'healthy', 'HnR is disabled; review execution is not required.');
+            if ($jobKey === 'hnr:evaluate') {
+                try {
+                    $hnrEnabled = $this->hnrSettings->enabled();
+                } catch (Throwable) {
+                    // Operations diagnostics must survive a missing settings
+                    // table or temporarily unavailable policy storage.
+                    $checks[] = $this->check('job:hnr:evaluate', $label, 'unknown', 'HnR policy unavailable; cannot assess review execution.');
 
-                continue;
+                    continue;
+                }
+
+                if ($hnrEnabled === false) {
+                    $checks[] = $this->check('job:hnr:evaluate', $label, 'healthy', 'HnR is disabled; review execution is not required.');
+
+                    continue;
+                }
             }
 
             $telemetryKey = $jobKey === 'hnr:evaluate' ? 'hnr:evaluate.enabled' : $jobKey;
