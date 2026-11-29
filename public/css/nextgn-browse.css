@@ -8,6 +8,14 @@
 .nextgn-browse-filters { grid-area: filters; }
 .nextgn-browse-results { grid-area: results; }
 
+.nextgn-browse-page .nextgn-results-table {
+    table-layout: fixed;
+}
+
+.nextgn-browse-page .nextgn-results-table td {
+    overflow-wrap: anywhere;
+}
+
 .nextgn-browse-search {
     min-width: 0;
     flex: 1 1 20rem;
@@ -21,7 +29,7 @@
     }
 }
 
-@media (min-width: 1201px) {
+@media (min-width: 1200px) {
     .nextgn-browse-page .nextgn-results-table th,
     .nextgn-browse-page .nextgn-results-table td {
         padding: .375rem .5rem;
@@ -65,15 +73,14 @@
     white-space: nowrap;
     overflow-wrap: normal;
 }
-/* On tablet and phone widths, the seven-column release table is difficult
-   to scan and requires horizontal scrolling. Preserve table markup while
-   presenting releases as compact two-column summaries instead. */
+/* One shared, visible header and matching compact release rows on small screens. */
 @media (max-width: 1199px) {
     .nextgn-browse-page .nextgn-results-viewport {
         overflow-x: visible;
     }
 
     .nextgn-browse-page .nextgn-results-table,
+    .nextgn-browse-page .nextgn-results-table thead,
     .nextgn-browse-page .nextgn-results-table tbody {
         display: block;
         width: 100%;
@@ -81,73 +88,103 @@
     }
 
     .nextgn-browse-page .nextgn-results-table thead {
-        position: absolute;
-        width: 1px;
-        height: 1px;
+        position: static;
+        height: auto;
         padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
+        margin: 0;
+        overflow: visible;
+        clip: auto;
+        clip-path: none;
+        white-space: normal;
         border: 0;
     }
 
     .nextgn-browse-page .nextgn-results-table tr {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: .75rem;
+        grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, .65fr)) minmax(0, 1fr) minmax(0, 1.25fr);
+        column-gap: .25rem;
         row-gap: .25rem;
         min-width: 0;
-        padding: .75rem;
+        padding: .5rem;
         border-bottom: 1px solid rgb(51 65 85 / .5);
     }
 
-    .nextgn-browse-page .nextgn-results-table tr:last-child {
-        border-bottom: 0;
-    }
-
-    .nextgn-browse-page .nextgn-results-table td {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: .25rem .5rem;
-        min-width: 0;
-        width: 100%;
-        padding: .125rem 0;
-        text-align: right;
-        overflow-wrap: anywhere;
-    }
-
-    .nextgn-browse-page .nextgn-results-table td.nextgn-release-name {
+    .nextgn-browse-page .nextgn-results-table :is(th, td) {
         display: block;
-        grid-column: 1 / -1;
-        padding-bottom: .5rem;
+        min-width: 0;
+        width: auto;
+        padding: .125rem 0;
+        text-align: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        font-size: .6875rem;
+        line-height: 1.25;
+    }
+
+    .nextgn-browse-page .nextgn-results-table th {
+        color: #cbd5e1;
+        letter-spacing: normal;
+    }
+
+    .nextgn-browse-page .nextgn-results-table :is(th, td):first-child {
+        grid-column: 1 / 5;
+        grid-row: 1;
         text-align: left;
     }
 
-    .nextgn-browse-page .nextgn-results-table td[data-label]::before {
-        content: attr(data-label);
-        flex: none;
-        color: rgb(148 163 184);
-        font-size: .6875rem;
-        font-weight: 600;
-        letter-spacing: .035em;
-        text-transform: uppercase;
+    .nextgn-browse-page .nextgn-results-table :is(th, td):nth-child(2) { grid-area: 2 / 1; }
+    .nextgn-browse-page .nextgn-results-table :is(th, td):nth-child(3) { grid-area: 2 / 2; }
+    .nextgn-browse-page .nextgn-results-table :is(th, td):nth-child(4) { grid-area: 2 / 3; }
+    .nextgn-browse-page .nextgn-results-table :is(th, td):nth-child(5) { grid-area: 2 / 4; }
+    .nextgn-browse-page .nextgn-results-table :is(th, td):nth-child(6) { grid-area: 2 / 5; }
+    .nextgn-browse-page .nextgn-results-table :is(th, td):nth-child(7) {
+        grid-area: 1 / 5;
+        align-self: center;
+        text-align: right;
     }
 
-    .nextgn-browse-page .nextgn-results-table td[data-label="Download"] {
-        grid-column: 1 / -1;
-        align-items: center;
-        margin-top: .375rem;
-        padding-top: .5rem;
-        border-top: 1px solid rgb(51 65 85 / .4);
+    .nextgn-browse-page .nextgn-results-table td[data-label]::before {
+        content: none;
+    }
+
+    .nextgn-browse-page .nextgn-results-table td.nextgn-release-name {
+        font-size: .875rem;
+        line-height: 1.4;
+    }
+
+    .nextgn-browse-page .nextgn-results-table td[data-label="Download"] a {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        font-size: .6875rem;
+        padding: .25rem;
     }
 
     .nextgn-browse-page .nextgn-results-table td[colspan] {
         display: block;
         grid-column: 1 / -1;
+        grid-row: auto;
         text-align: center;
+        font-size: .875rem;
     }
 }
 
+@media (max-width: 1023px) {
+    .nextgn-browse-page #browse-filter-panel {
+        padding: .75rem;
+    }
+
+    .nextgn-browse-page .nextgn-browse-actions {
+        gap: .25rem .5rem;
+    }
+
+    .nextgn-browse-page .nextgn-browse-categories {
+        flex-basis: 100%;
+    }
+
+    .nextgn-browse-page .nextgn-browse-actions > a,
+    .nextgn-browse-page .nextgn-browse-actions > details > summary,
+    .nextgn-browse-page .nextgn-browse-categories a {
+        padding: .375rem .5rem;
+        font-size: .75rem;
+    }
+}
