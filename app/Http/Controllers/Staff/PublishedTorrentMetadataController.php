@@ -28,9 +28,11 @@ final class PublishedTorrentMetadataController extends Controller
     {
         $this->assertCanCorrect($request, $torrent);
 
+        $metadata = TorrentMetadataView::forTorrent($torrent);
+
         return view('staff.torrents.metadata-edit', [
             'torrent' => $torrent,
-            'metadata' => $metadata = TorrentMetadataView::forTorrent($torrent),
+            'metadata' => $metadata,
             'metadataRevision' => self::revision($metadata),
             'types' => TorrentMediaTypes::LABELS,
         ]);
