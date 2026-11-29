@@ -30,6 +30,7 @@
         <form action="{{ route('staff.torrents.metadata.update', $torrent) }}" method="POST" class="space-y-6 [&_label]:block [&_label]:text-sm [&_label]:font-semibold [&_label]:text-slate-300 [&_input]:mt-1 [&_input]:w-full [&_input]:rounded-xl [&_input]:border [&_input]:border-slate-700 [&_input]:bg-slate-950/60 [&_input]:px-3 [&_input]:py-2.5 [&_input]:text-sm [&_input]:text-slate-100 [&_select]:mt-1 [&_select]:w-full [&_select]:rounded-xl [&_select]:border [&_select]:border-slate-700 [&_select]:bg-slate-950/60 [&_select]:px-3 [&_select]:py-2.5 [&_select]:text-sm [&_select]:text-slate-100">
             @csrf
             @method('PATCH')
+            <input type="hidden" name="metadata_revision" value="{{ old('metadata_revision', $metadataRevision) }}">
 
             <section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
                 <h2 class="font-semibold text-white">Languages and subtitles</h2>

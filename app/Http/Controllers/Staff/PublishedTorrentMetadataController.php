@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 final class PublishedTorrentMetadataController extends Controller
 {
@@ -29,7 +30,8 @@ final class PublishedTorrentMetadataController extends Controller
 
         return view('staff.torrents.metadata-edit', [
             'torrent' => $torrent,
-            'metadata' => TorrentMetadataView::forTorrent($torrent),
+            'metadata' => $metadata = TorrentMetadataView::forTorrent($torrent),
+            'metadataRevision' => self::revision($metadata),
             'types' => TorrentMediaTypes::LABELS,
         ]);
     }
@@ -40,13 +42,21 @@ final class PublishedTorrentMetadataController extends Controller
 
         $validated = $request->validated();
         $reason = $validated['reason'];
-        unset($validated['reason']);
+        $expectedRevision = $validated['metadata_revision'];
+        unset($validated['reason'], $validated['metadata_revision']);
 
         // Save common subtitle aliases as canonical codes, so Browse and RSS
         // see identical data after a correction (Danish=da, Swedish=sv).
         foreach (['subtitle_language', 'subtitles'] as $field) {
             if (isset($validated[$field])) {
                 $validated[$field] = implode(', ', SubtitleLanguageMatcher::codes($validated[$field]));
+            }
+        }
+        foreach (['subtitle_language' => 32, 'subtitles' => 255] as $field => $length) {
+            if (isset($validated[$field]) && mb_strlen($validated[$field]) > $length) {
+                throw ValidationException::withMessages([
+                    $field => 'The normalized language list is too long for this metadata field.',
+                ]);
             }
         }
         foreach (['year', 'tmdb_id'] as $field) {
@@ -58,12 +68,17 @@ final class PublishedTorrentMetadataController extends Controller
             $validated['imdb_id'] = strtolower($validated['imdb_id']);
         }
 
-        $changed = DB::transaction(function () use ($torrent, $validated, $reason): bool {
+        $changed = DB::transaction(function () use ($torrent, $validated, $reason, $expectedRevision): bool {
             $locked = Torrent::query()->whereKey($torrent->getKey())->lockForUpdate()->firstOrFail();
 
             abort_unless($locked->isVisible(), 404);
 
             $before = TorrentMetadataView::forTorrent($locked);
+            if (! hash_equals(self::revision($before), $expectedRevision)) {
+                throw ValidationException::withMessages([
+                    'metadata_revision' => 'This torrent was edited after you opened the form. Reload the latest metadata before saving your correction.',
+                ]);
+            }
             $changes = [];
 
             foreach ($validated as $field => $value) {
@@ -124,6 +139,14 @@ final class PublishedTorrentMetadataController extends Controller
             ->with('status', $changed
                 ? 'Published torrent metadata updated; release identity and download history preserved.'
                 : 'No metadata changes were needed.');
+    }
+
+    /** @param array<string, int|string|null> $metadata */
+    private static function revision(array $metadata): string
+    {
+        // The canonical snapshot is compared while holding the torrent row
+        // lock; a stale form can never silently revert another staff edit.
+        return hash('sha256', serialize($metadata));
     }
 
     private function assertCanCorrect(Request $request, Torrent $torrent): void
