@@ -193,6 +193,7 @@ final class PublishedTorrentMetadataCorrectionTest extends TestCase
         self::assertSame(Torrent::STATUS_PUBLISHED, $published->fresh()->status->value);
         self::assertDatabaseCount('audit_logs', 0);
     }
+
     private function revision(Torrent $torrent): string
     {
         return hash('sha256', serialize(TorrentMetadataView::forTorrent($torrent->fresh('metadata'))));
