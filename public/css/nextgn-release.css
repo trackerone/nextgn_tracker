@@ -4,13 +4,16 @@
     overflow-wrap: anywhere;
 }
 
-.nextgn-release-overview, .nextgn-release-facts, .nextgn-film-grid {
+.nextgn-release-overview, .nextgn-release-facts, .nextgn-film-grid, .nextgn-film-intro {
     display: grid;
     gap: .75rem;
     align-items: start;
 }
 
 .nextgn-release-overview { margin-top: 1rem; }
+.nextgn-film-intro-with-poster { grid-template-columns: clamp(4.5rem, 18vw, 9rem) minmax(0, 1fr); }
+.nextgn-film-intro { overflow-wrap: anywhere; }
+.nextgn-release-card, .nextgn-release-document, .nextgn-film-panel { min-width: 0; }
 .nextgn-release-info { min-width: 0; }
 
 .nextgn-release-poster {
@@ -57,8 +60,10 @@
 
 .nextgn-nfo-text {
     margin: 0;
-    max-height: 26rem;
-    overflow: auto;
+    /* Full natural height: only wide ASCII lines may need horizontal scrolling. */
+    max-height: none;
+    max-width: 100%;
+    overflow-x: auto;
     padding: .75rem;
     background: #09091a;
     font-family: ui-monospace, monospace;
@@ -87,11 +92,8 @@
 
 .nextgn-release-trailer { aspect-ratio: 16 / 9; }
 
-@media (min-width: 420px) {
-    .nextgn-release-with-poster { grid-template-columns: clamp(5rem, 16vw, 9rem) minmax(0, 1fr); }
-}
-
 @media (min-width: 700px) {
     .nextgn-release-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .nextgn-film-grid-with-trailer { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+    .nextgn-film-intro-with-poster { grid-template-columns: clamp(5rem, 12vw, 9rem) minmax(0, 1fr); }
 }
