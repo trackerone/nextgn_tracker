@@ -762,6 +762,43 @@ final class TorrentBrowseTest extends TestCase
         $response->assertDontSee($pending->name);
     }
 
+    public function test_grouped_browse_uses_one_shared_header_for_multiple_release_families(): void
+    {
+        $member = User::factory()->create();
+        $first = Torrent::factory()->create(['name' => 'Shared Header Alpha 2160p']);
+        $alternative = Torrent::factory()->create(['name' => 'Shared Header Alpha 1080p']);
+        $second = Torrent::factory()->create(['name' => 'Shared Header Beta 1080p']);
+
+        foreach ([$first, $alternative, $second] as $torrent) {
+            TorrentMetadata::query()->create([
+                'torrent_id' => $torrent->id,
+                'title' => $torrent->is($second) ? 'Shared Header Beta' : 'Shared Header Alpha',
+                'type' => 'movie',
+                'year' => 2024,
+                'resolution' => $torrent->is($first) ? '2160p' : '1080p',
+                'source' => 'WEB-DL',
+            ]);
+        }
+
+        foreach (['1', '0'] as $grouped) {
+            $response = $this->actingAs($member)->get(route('torrents.index', [
+                'grouped' => $grouped,
+                'q' => 'Shared Header',
+            ]))->assertOk();
+
+            $document = new \DOMDocument;
+            @$document->loadHTML((string) $response->getContent());
+            $xpath = new \DOMXPath($document);
+            $table = '//*[@id="browse-results"]//table[contains(concat(" ", normalize-space(@class), " "), " nextgn-results-table ")]';
+            self::assertSame(1, $xpath->query($table)->length);
+            self::assertSame(1, $xpath->query($table.'/thead')->length);
+            self::assertSame(7, $xpath->query($table.'/thead/tr/th')->length);
+            self::assertSame(3, $xpath->query($table.'/tbody/tr')->length);
+            self::assertSame($grouped === '1' ? 2 : 1, $xpath->query($table.'/tbody')->length);
+            $response->assertSee($first->name)->assertSee($alternative->name)->assertSee($second->name);
+        }
+    }
+
     public function test_browse_rows_have_labels_and_layout_rules_for_non_scrolling_responsive_cards(): void
     {
         $member = User::factory()->create();
