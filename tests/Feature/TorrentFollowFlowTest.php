@@ -76,6 +76,79 @@ final class TorrentFollowFlowTest extends TestCase
         $this->assertNotNull($follow->last_checked_at);
     }
 
+    public function test_user_can_unfollow_one_release_without_affecting_other_follows_or_torrents(): void
+    {
+        $user = User::factory()->create();
+        $first = TorrentFollow::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Planet Earth',
+            'normalized_title' => 'planet earth',
+        ]);
+        $second = TorrentFollow::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Signal',
+            'normalized_title' => 'signal',
+        ]);
+        $release = Torrent::factory()->create(['name' => 'Planet Earth 2026']);
+
+        $this->actingAs($user)->get(route('my.follows'))
+            ->assertOk()
+            ->assertSee('Unfollow Planet Earth', false)
+            ->assertSee('Unfollow Signal', false);
+
+        $this->delete(route('my.follows.destroy', $first))
+            ->assertRedirect(route('my.follows'))
+            ->assertSessionHas('status', 'Stopped following this release.');
+
+        $this->assertDatabaseMissing('torrent_follows', ['id' => $first->id]);
+        $this->assertDatabaseHas('torrent_follows', ['id' => $second->id, 'user_id' => $user->id]);
+        $this->assertDatabaseHas('torrents', ['id' => $release->id]);
+
+        $this->get(route('my.follows'))
+            ->assertOk()
+            ->assertDontSee('Unfollow Planet Earth', false)
+            ->assertSee('Unfollow Signal', false);
+
+        // Unfollowing the final item should display the normal empty state.
+        $this->delete(route('my.follows.destroy', $second))
+            ->assertRedirect(route('my.follows'));
+
+        $this->get(route('my.follows'))
+            ->assertOk()
+            ->assertSee('No followed titles yet');
+    }
+
+    public function test_users_cannot_remove_another_members_follow(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $follow = TorrentFollow::factory()->create([
+            'user_id' => $owner->id,
+            'title' => 'Owners Series',
+        ]);
+        $otherFollow = TorrentFollow::factory()->create(['user_id' => $other->id]);
+
+        $this->actingAs($other)->delete(route('my.follows.destroy', $follow))
+            ->assertNotFound();
+
+        $this->delete(route('my.follows.destroy', ['follow' => 987654321]))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('torrent_follows', ['id' => $follow->id, 'user_id' => $owner->id]);
+        $this->assertDatabaseHas('torrent_follows', ['id' => $otherFollow->id, 'user_id' => $other->id]);
+    }
+
+    public function test_unfollow_requires_authentication_and_browse_access(): void
+    {
+        $owner = User::factory()->create();
+        $follow = TorrentFollow::factory()->create(['user_id' => $owner->id]);
+
+        $this->delete(route('my.follows.destroy', $follow))
+            ->assertRedirect(route('login'));
+
+        $this->assertDatabaseHas('torrent_follows', ['id' => $follow->id, 'user_id' => $owner->id]);
+    }
+
     public function test_series_follow_shows_later_episodes_across_formats_without_a_manual_form(): void
     {
         $user = User::factory()->create();

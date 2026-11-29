@@ -89,6 +89,22 @@ final class TorrentFollowController extends Controller
             ->with('status', 'You are following this title.');
     }
 
+    public function destroy(Request $request, TorrentFollow $follow): RedirectResponse
+    {
+        // Resolve via the authenticated user's relationship. A different
+        // member's follow must be indistinguishable from a missing record.
+        $ownedFollow = $request->user()
+            ->torrentFollows()
+            ->whereKey($follow->getKey())
+            ->firstOrFail();
+
+        $ownedFollow->delete();
+
+        return redirect()
+            ->route('my.follows')
+            ->with('status', 'Stopped following this release.');
+    }
+
     private function nullableString(mixed $value): ?string
     {
         if (! is_string($value)) {
