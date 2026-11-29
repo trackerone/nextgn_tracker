@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const source = readFileSync(new URL('../../public/js/nextgn-browse-search.js', import.meta.url), 'utf8');
 
-function startBrowse(compact = false) {
+function startBrowse(compact = false, initialSubtitles = null) {
     const filterPanel = { open: true };
     const mediaEvents = {};
     const media = { matches: compact, addEventListener(type, handler) { mediaEvents[type] = handler; } };
@@ -54,9 +54,49 @@ function startBrowse(compact = false) {
             },
         },
     };
+    const makeElement = (properties = {}) => ({
+        handlers: {},
+        addEventListener(type, handler) { this.handlers[type] = handler; },
+        ...properties,
+    });
+    const event = { stopPropagation() {}, preventDefault() {} };
+    const choices = [
+        ['da', 'Danish', 'da,dk,dan,dansk,danish'],
+        ['sv', 'Swedish', 'sv,se,swe,swedish,svensk'],
+        ['en', 'English', 'en,eng,english'],
+        ['japanese', 'Japanese', 'japanese'],
+    ].map(([value, label, aliases]) => {
+        const row = { hidden: false };
+        return makeElement({ value, checked: false, dataset: { label, aliases }, closest() { return row; } });
+    });
+    const subtitleSummary = { textContent: '', focus() {} };
+    const subtitlePanel = { hidden: true, open: true, querySelectorAll() { return choices; } };
+    const subtitleSearch = makeElement({ value: '' });
+    const subtitleClear = makeElement();
+    const subtitleDone = makeElement();
+    const subtitleStatus = { textContent: '' };
+    const subtitleValue = makeElement({
+        value: initialSubtitles ?? '', maxLength: 255,
+        dispatchEvent() {
+            this.handlers.change?.(event);
+            subtitleLanguage = this.value;
+            formEvents.change({ target: this });
+        },
+    });
+    if (initialSubtitles !== null) subtitleLanguage = initialSubtitles;
+    const subtitleElements = initialSubtitles === null ? {} : {
+        'browse-subtitle-value': subtitleValue,
+        'browse-subtitle-choices': subtitlePanel,
+        'browse-subtitle-summary': subtitleSummary,
+        'browse-subtitle-search': subtitleSearch,
+        'browse-subtitle-status': subtitleStatus,
+        'browse-subtitle-clear': subtitleClear,
+        'browse-subtitle-done': subtitleDone,
+        'browse-subtitle-manual': { append() {} },
+    };
     const document = {
         getElementById(id) {
-            return { 'browse-query': input, 'browse-search-status': status, 'browse-filter-panel': filterPanel }[id] ?? null;
+            return { 'browse-query': input, 'browse-search-status': status, 'browse-filter-panel': filterPanel, ...subtitleElements }[id] ?? null;
         },
         querySelector(selector) {
             if (!['#browse-results', '[data-browse-saved-filters]'].includes(selector)) return null;
@@ -88,10 +128,16 @@ function startBrowse(compact = false) {
     };
     runInNewContext(source, {
         document, window, FormData: TestFormData, DOMParser: TestDomParser,
-        fetch, AbortController, URL,
+        fetch, AbortController, URL, Event: class {},
     }, { filename: 'nextgn-browse-search.js' });
     return {
         filterPanel, media, mediaEvents,
+        choices, subtitleValue, subtitleSummary, subtitlePanel, subtitleSearch, subtitleClear, subtitleDone,
+        choose(code, checked) {
+            const choice = choices.find(item => item.value === code);
+            choice.checked = checked;
+            choice.handlers.change(event);
+        },
         input,
         inputEvents,
         formEvents,
@@ -188,4 +234,31 @@ test('filters start collapsed on mobile, stay open on desktop and remain usable 
     desktop.media.matches = true;
     desktop.mediaEvents.change();
     assert.equal(desktop.filterPanel.open, false);
+});
+
+test('subtitle multiselect preserves aliases and custom values, updates RSS and clears selections', async () => {
+    const browser = startBrowse(true, 'dansk,se,pt-br');
+    assert.equal(browser.subtitlePanel.hidden, false);
+    assert.equal(browser.subtitleSummary.textContent, 'Danish, Swedish, pt-br');
+    browser.choose('en', true);
+    await browser.flush();
+    assert.equal(new URL(browser.fetches[0].url).searchParams.get('subtitle_language'), 'da,sv,en,pt-br');
+    assert.equal(browser.replaced.at(-1).selector, '[data-browse-saved-filters]');
+    browser.choose('sv', false);
+    await browser.flush();
+    assert.equal(new URL(browser.fetches[1].url).searchParams.get('subtitle_language'), 'da,en,pt-br');
+    browser.subtitleSearch.value = 'dansk';
+    browser.subtitleSearch.handlers.input();
+    assert.equal(browser.choices[0].closest().hidden, false);
+    assert.equal(browser.choices[1].closest().hidden, true);
+    browser.subtitleValue.value = 'Japanese, da';
+    browser.subtitleValue.dispatchEvent();
+    await browser.flush();
+    assert.equal(browser.subtitleSummary.textContent, 'Danish, Japanese');
+    browser.subtitleDone.handlers.click();
+    assert.equal(browser.subtitlePanel.open, false);
+    browser.subtitleClear.handlers.click();
+    await browser.flush();
+    assert.equal(new URL(browser.fetches.at(-1).url).searchParams.has('subtitle_language'), false);
+    assert.equal(browser.subtitleSummary.textContent, 'All subtitle languages');
 });
