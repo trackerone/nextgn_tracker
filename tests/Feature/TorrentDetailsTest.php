@@ -78,6 +78,23 @@ final class TorrentDetailsTest extends TestCase
         $this->assertStringNotContainsString('<img src=x onerror=alert(1)>', $content);
     }
 
+    public function test_long_nfo_retains_every_line_and_is_initially_collapsed(): void
+    {
+        $user = User::factory()->create();
+        $torrent = Torrent::factory()->create();
+        $nfo = str_repeat("  ███  Release information\n", 160)."END OF NFO";
+        TorrentMetadata::query()->create(['torrent_id' => $torrent->id, 'nfo' => $nfo]);
+
+        $response = $this->actingAs($user)->get(route('torrents.show', $torrent))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML('<?xml encoding="UTF-8">'.(string) $response->getContent());
+        $xpath = new \DOMXPath($document);
+        $details = $xpath->query('//*[@id="release-nfo"]')->item(0);
+        self::assertInstanceOf(\DOMElement::class, $details);
+        self::assertFalse($details->hasAttribute('open'));
+        self::assertSame($nfo, $xpath->query('//*[@id="release-nfo"]/pre')->item(0)?->textContent);
+    }
+
     public function test_details_show_release_files_and_enriched_film_without_padding(): void
     {
         $user = User::factory()->create();
@@ -106,7 +123,8 @@ final class TorrentDetailsTest extends TestCase
         $response = $this->actingAs($user)->get(route('torrents.show', $torrent));
 
         $response->assertOk()
-            ->assertSeeInOrder(['<h1', 'class="nextgn-release-poster"', 'aria-label="Torrent facts"', 'id="release-files"', 'id="film-heading"'], false)
+            ->assertSeeInOrder(['<h1', '<section class="nextgn-film-panel nextgn-film-body"', 'class="nextgn-release-poster"', 'id="film-heading"', 'data-trailer-id=', 'aria-label="Torrent facts"', 'id="release-files"'], false)
+            ->assertDontSee('<details class="nextgn-film-panel"', false)
             ->assertSee('id="release-files"', false)
             ->assertSee('Film synopsis.')
             ->assertSee('https://image.tmdb.org/t/p/w500/poster.jpg', false)
