@@ -88,12 +88,12 @@ final class PublishedTorrentMetadataController extends Controller
             $record->fill($validated);
 
             if (array_key_exists('imdb_id', $validated)) {
-                $record->imdb_url = $validated['imdb_id'] === null
-                    ? null : 'https://www.imdb.com/title/'.$validated['imdb_id'].'/';
+                $record->setAttribute('imdb_url', $validated['imdb_id'] === null
+                    ? null : 'https://www.imdb.com/title/'.$validated['imdb_id'].'/');
             }
             if (array_key_exists('tmdb_id', $validated)) {
-                $record->tmdb_url = $validated['tmdb_id'] === null
-                    ? null : 'https://www.themoviedb.org/movie/'.$validated['tmdb_id'];
+                $record->setAttribute('tmdb_url', $validated['tmdb_id'] === null
+                    ? null : 'https://www.themoviedb.org/movie/'.$validated['tmdb_id']);
             }
 
             $record->save();
