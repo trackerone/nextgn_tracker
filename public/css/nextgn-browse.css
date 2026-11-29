@@ -56,6 +56,11 @@
     }
 }
 
+/* Keep release families visually distinct without separate framed tables. */
+.nextgn-browse-page .nextgn-release-family + .nextgn-release-family {
+    border-top: 1px solid rgb(51 65 85 / .5);
+}
+
 .nextgn-browse-page .nextgn-results-table td[data-label="Download"] a {
     white-space: nowrap;
     overflow-wrap: normal;

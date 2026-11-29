@@ -223,89 +223,91 @@
             </div>
 
             @if ($groupedBrowse)
-                <div class="divide-y divide-slate-800">
-                    @forelse ($releaseFamilies as $family)
-                        @php
-                            $primary = $family['primary'];
-                            $familyRows = $family['torrents'] ?? collect([$primary])->merge($family['alternatives']);
-                        @endphp
-                        <section class="px-3 py-3">
-                            <div class="nextgn-results-viewport overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/20" aria-label="Release versions">
-                                <table class="nextgn-results-table w-full text-sm">
-                                    <thead class="bg-slate-950/60 text-[11px] uppercase tracking-wide text-slate-500">
-                                        <tr>
-                                            <th class="px-3 py-2 text-left font-semibold">Name / release title</th>
-                                            <th class="px-3 py-2 text-right font-semibold">Size</th>
-                                            <th class="px-3 py-2 text-right font-semibold">Seed</th>
-                                            <th class="px-3 py-2 text-right font-semibold">Leech</th>
-                                            <th class="px-3 py-2 text-right font-semibold">Snatches</th>
-                                            <th class="px-3 py-2 text-right font-semibold">Added</th>
-                                            <th class="px-3 py-2 text-right font-semibold">Download</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-800/80 text-slate-100">
-                                        @foreach ($familyRows as $torrent)
-                                            @php
-                                                $row = $torrentBrowseRows[$torrent->id] ?? [];
-                                                $isPrimary = $torrent->is($primary);
-                                                $isFreeleech = (bool) ($row['is_freeleech'] ?? false);
-                                                $seedersFormatted = $row['seeders_formatted'] ?? '0';
-                                                $leechersFormatted = $row['leechers_formatted'] ?? '0';
-                                                $completedFormatted = $row['completed_formatted'] ?? number_format((int) $torrent->completed);
-                                                $uploadedDate = $row['uploaded_date'] ?? '—';
-                                                $rowTone = $isPrimary ? 'bg-emerald-500/[0.04] ring-1 ring-inset ring-emerald-500/10' : 'hover:bg-slate-800/35';
-                                            @endphp
-                                            <tr class="{{ $rowTone }}">
-                                                <td class="nextgn-release-name px-3 py-1.5 align-top">
-                                                    <div class="flex items-start gap-2">
-                                                        <span class="mt-1 h-2.5 w-2.5 rounded-full {{ $isPrimary ? 'bg-emerald-400' : 'bg-slate-600' }}" aria-hidden="true"></span>
-                                                        <div class="min-w-0 space-y-1">
-                                                            <div class="flex flex-wrap items-center gap-1.5">
-                                                                @if ($isFreeleech)
-                                                                    <span class="rounded border border-cyan-500/50 bg-cyan-950/40 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-cyan-200">FL</span>
-                                                                @endif
-                                                                <a href="{{ route('torrents.show', $torrent) }}" class="break-words [overflow-wrap:anywhere] font-semibold leading-5 text-white hover:text-brand">{{ $torrent->name }}</a>
-                                                            </div>
-                                                            @php
-                                                                $rowContext = collect([$row['type_label'] ?? null, $row['resolution_label'] ?? null, $row['release_group'] ?? null, $row['category_label'] ?? null, $row['year'] ?? null, $row['source_label'] ?? null, $row['codec_label'] ?? null, ...($row['language_badges'] ?? [])])->reject(fn ($value) => blank($value) || $value === '—')->implode(' · ');
-                                                            @endphp
-                                                            @if ($rowContext !== '')
-                                                                <p class="text-xs leading-4 text-slate-400">{{ $rowContext }}</p>
-                                                            @endif
-
-                                                        </div>
+                <div class="nextgn-results-viewport overflow-x-auto" aria-label="Release versions">
+                    <table class="nextgn-results-table w-full text-sm">
+                        <thead class="bg-slate-950/60 text-[11px] uppercase tracking-wide text-slate-500">
+                            <tr>
+                                <th class="px-3 py-2 text-left font-semibold">Name / release title</th>
+                                <th class="px-3 py-2 text-right font-semibold">Size</th>
+                                <th class="px-3 py-2 text-right font-semibold">Seed</th>
+                                <th class="px-3 py-2 text-right font-semibold">Leech</th>
+                                <th class="px-3 py-2 text-right font-semibold">Snatches</th>
+                                <th class="px-3 py-2 text-right font-semibold">Added</th>
+                                <th class="px-3 py-2 text-right font-semibold">Download</th>
+                            </tr>
+                        </thead>
+                        @forelse ($releaseFamilies as $family)
+                            @php
+                                $primary = $family['primary'];
+                                $familyRows = $family['torrents'] ?? collect([$primary])->merge($family['alternatives']);
+                            @endphp
+                            <tbody class="nextgn-release-family divide-y divide-slate-800/80 text-slate-100">
+                                @foreach ($familyRows as $torrent)
+                                    @php
+                                        $row = $torrentBrowseRows[$torrent->id] ?? [];
+                                        $isPrimary = $torrent->is($primary);
+                                        $isFreeleech = (bool) ($row['is_freeleech'] ?? false);
+                                        $seedersFormatted = $row['seeders_formatted'] ?? '0';
+                                        $leechersFormatted = $row['leechers_formatted'] ?? '0';
+                                        $completedFormatted = $row['completed_formatted'] ?? number_format((int) $torrent->completed);
+                                        $uploadedDate = $row['uploaded_date'] ?? '—';
+                                        $rowTone = $isPrimary ? 'bg-emerald-500/[0.04] ring-1 ring-inset ring-emerald-500/10' : 'hover:bg-slate-800/35';
+                                    @endphp
+                                    <tr class="{{ $rowTone }}">
+                                        <td class="nextgn-release-name px-3 py-1.5 align-top">
+                                            <div class="flex items-start gap-2">
+                                                <span class="mt-1 h-2.5 w-2.5 rounded-full {{ $isPrimary ? 'bg-emerald-400' : 'bg-slate-600' }}" aria-hidden="true"></span>
+                                                <div class="min-w-0 space-y-1">
+                                                    <div class="flex flex-wrap items-center gap-1.5">
+                                                        @if ($isFreeleech)
+                                                            <span class="rounded border border-cyan-500/50 bg-cyan-950/40 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-cyan-200">FL</span>
+                                                        @endif
+                                                        <a href="{{ route('torrents.show', $torrent) }}" class="break-words [overflow-wrap:anywhere] font-semibold leading-5 text-white hover:text-brand">{{ $torrent->name }}</a>
                                                     </div>
-                                                </td>
-                                                <td data-label="Size" class="px-3 py-1.5 text-right align-top font-mono text-xs text-slate-200">{{ $torrent->formatted_size }}</td>
-                                                <td data-label="Seed" class="px-3 py-1.5 text-right align-top font-mono text-sm font-bold text-rose-300" aria-label="{{ $seedersFormatted }} seeders">{{ $seedersFormatted }}</td>
-                                                <td data-label="Leech" class="px-3 py-1.5 text-right align-top font-mono text-sm text-amber-300" aria-label="{{ $leechersFormatted }} leechers">{{ $leechersFormatted }}</td>
-                                                <td data-label="Snatches" class="px-3 py-1.5 text-right align-top font-mono text-sm text-slate-300" aria-label="{{ $completedFormatted }} snatches">{{ $completedFormatted }}</td>
-                                                <td data-label="Added" class="whitespace-nowrap px-3 py-1.5 text-right align-top font-mono text-[11px] text-slate-400">{{ $uploadedDate }}</td>
-                                                <td data-label="Download" class="px-3 py-1.5 text-right align-top">
-                                                    @if ($canDownload)
-                                                    <a href="{{ route('torrents.download', $torrent) }}" class="inline-flex rounded-md border border-slate-700 px-2 py-0.5 text-xs font-semibold text-cyan-100 hover:border-brand" aria-label="Download {{ $torrent->name }}">Download</a>
-                                                    @else
-                                                        <span class="text-xs text-slate-500">Restricted</span>
+                                                    @php
+                                                        $rowContext = collect([$row['type_label'] ?? null, $row['resolution_label'] ?? null, $row['release_group'] ?? null, $row['category_label'] ?? null, $row['year'] ?? null, $row['source_label'] ?? null, $row['codec_label'] ?? null, ...($row['language_badges'] ?? [])])->reject(fn ($value) => blank($value) || $value === '—')->implode(' · ');
+                                                    @endphp
+                                                    @if ($rowContext !== '')
+                                                        <p class="text-xs leading-4 text-slate-400">{{ $rowContext }}</p>
                                                     @endif
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </section>
-                    @empty
-                        <div class="px-4 py-10 text-center">
-                            <p class="text-base font-semibold text-white">No torrents matched your filters.</p>
-                            <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">This can happen with a narrow search or before matching uploads are approved. Clear filters, broaden metadata terms, inspect the latest releases, or save this view and check back later.</p>
-                            <div class="mt-4 flex flex-col justify-center gap-3 sm:flex-row">
-                                <a href="{{ route('torrents.index') }}" class="inline-flex justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-slate-950">Clear filters</a>
-                                @if (\App\Services\PermissionService::allow(auth()->user(), 'torrent.upload'))
-                                    <a href="{{ route('torrents.upload') }}" class="inline-flex justify-center rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200">Upload a release</a>
-                                @endif
-                            </div>
-                        </div>
-                    @endforelse
+
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td data-label="Size" class="px-3 py-1.5 text-right align-top font-mono text-xs text-slate-200">{{ $torrent->formatted_size }}</td>
+                                        <td data-label="Seed" class="px-3 py-1.5 text-right align-top font-mono text-sm font-bold text-rose-300" aria-label="{{ $seedersFormatted }} seeders">{{ $seedersFormatted }}</td>
+                                        <td data-label="Leech" class="px-3 py-1.5 text-right align-top font-mono text-sm text-amber-300" aria-label="{{ $leechersFormatted }} leechers">{{ $leechersFormatted }}</td>
+                                        <td data-label="Snatches" class="px-3 py-1.5 text-right align-top font-mono text-sm text-slate-300" aria-label="{{ $completedFormatted }} snatches">{{ $completedFormatted }}</td>
+                                        <td data-label="Added" class="whitespace-nowrap px-3 py-1.5 text-right align-top font-mono text-[11px] text-slate-400">{{ $uploadedDate }}</td>
+                                        <td data-label="Download" class="px-3 py-1.5 text-right align-top">
+                                            @if ($canDownload)
+                                                <a href="{{ route('torrents.download', $torrent) }}" class="inline-flex rounded-md border border-slate-700 px-2 py-0.5 text-xs font-semibold text-cyan-100 hover:border-brand" aria-label="Download {{ $torrent->name }}">Download</a>
+                                            @else
+                                                <span class="text-xs text-slate-500">Restricted</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        @empty
+                            <tbody>
+                                <tr>
+                                    <td colspan="7">
+                                        <div class="px-4 py-10 text-center">
+                                            <p class="text-base font-semibold text-white">No torrents matched your filters.</p>
+                                            <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">This can happen with a narrow search or before matching uploads are approved. Clear filters, broaden metadata terms, inspect the latest releases, or save this view and check back later.</p>
+                                            <div class="mt-4 flex flex-col justify-center gap-3 sm:flex-row">
+                                                <a href="{{ route('torrents.index') }}" class="inline-flex justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-slate-950">Clear filters</a>
+                                                @if (\App\Services\PermissionService::allow(auth()->user(), 'torrent.upload'))
+                                                    <a href="{{ route('torrents.upload') }}" class="inline-flex justify-center rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200">Upload a release</a>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        @endforelse
+                    </table>
                 </div>
             @else
                 <div class="nextgn-results-viewport overflow-x-auto" aria-label="Torrent results">
