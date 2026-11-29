@@ -32,5 +32,8 @@ jobs:
       - name: Browse live search behavior
         run: node --test tests/Frontend/browse-search.test.mjs
 
+      - name: Browse responsive layout (Chromium)
+        run: node --test tests/Frontend/browse-layout.browser.test.mjs
+
       - name: Build
         run: npm run build
