@@ -281,7 +281,7 @@
                                         <td data-label="Added" class="whitespace-nowrap px-3 py-1.5 text-right align-top font-mono text-[11px] text-slate-400">{{ $uploadedDate }}</td>
                                         <td data-label="Download" class="px-3 py-1.5 text-right align-top">
                                             @if ($canDownload)
-                                            <a href="{{ route('torrents.download', $torrent) }}" class="inline-flex rounded-md border border-slate-700 px-2 py-0.5 text-xs font-semibold text-cyan-100 hover:border-brand" aria-label="Download {{ $torrent->name }}">Download</a>
+                                                <a href="{{ route('torrents.download', $torrent) }}" class="inline-flex rounded-md border border-slate-700 px-2 py-0.5 text-xs font-semibold text-cyan-100 hover:border-brand" aria-label="Download {{ $torrent->name }}">Download</a>
                                             @else
                                                 <span class="text-xs text-slate-500">Restricted</span>
                                             @endif
@@ -293,16 +293,16 @@
                             <tbody>
                                 <tr>
                                     <td colspan="7">
-                                <div class="px-4 py-10 text-center">
-                                    <p class="text-base font-semibold text-white">No torrents matched your filters.</p>
-                                    <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">This can happen with a narrow search or before matching uploads are approved. Clear filters, broaden metadata terms, inspect the latest releases, or save this view and check back later.</p>
-                                    <div class="mt-4 flex flex-col justify-center gap-3 sm:flex-row">
-                                        <a href="{{ route('torrents.index') }}" class="inline-flex justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-slate-950">Clear filters</a>
-                                        @if (\App\Services\PermissionService::allow(auth()->user(), 'torrent.upload'))
-                                            <a href="{{ route('torrents.upload') }}" class="inline-flex justify-center rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200">Upload a release</a>
-                                        @endif
-                                    </div>
-                                </div>
+                                        <div class="px-4 py-10 text-center">
+                                            <p class="text-base font-semibold text-white">No torrents matched your filters.</p>
+                                            <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">This can happen with a narrow search or before matching uploads are approved. Clear filters, broaden metadata terms, inspect the latest releases, or save this view and check back later.</p>
+                                            <div class="mt-4 flex flex-col justify-center gap-3 sm:flex-row">
+                                                <a href="{{ route('torrents.index') }}" class="inline-flex justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-slate-950">Clear filters</a>
+                                                @if (\App\Services\PermissionService::allow(auth()->user(), 'torrent.upload'))
+                                                    <a href="{{ route('torrents.upload') }}" class="inline-flex justify-center rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200">Upload a release</a>
+                                                @endif
+                                            </div>
+                                        </div>
                                     </td>
                                 </tr>
                             </tbody>
