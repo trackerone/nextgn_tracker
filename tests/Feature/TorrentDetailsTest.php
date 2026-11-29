@@ -82,7 +82,7 @@ final class TorrentDetailsTest extends TestCase
     {
         $user = User::factory()->create();
         $torrent = Torrent::factory()->create();
-        $nfo = str_repeat("  ███  Release information\n", 160)."END OF NFO";
+        $nfo = str_repeat("  ███  Release information\n", 160).'END OF NFO';
         TorrentMetadata::query()->create(['torrent_id' => $torrent->id, 'nfo' => $nfo]);
 
         $response = $this->actingAs($user)->get(route('torrents.show', $torrent))->assertOk();
