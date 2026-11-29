@@ -120,6 +120,9 @@
                                         <button type="button" id="browse-subtitle-clear" class="text-sm text-brand">Clear all</button>
                                         <button type="button" id="browse-subtitle-done" class="rounded bg-brand px-3 py-1 text-sm font-semibold text-slate-950">Done</button>
                                     </div>
+                                    <div id="browse-subtitle-manual" class="space-y-1">
+                                        <p class="text-xs text-slate-400">Or enter language names or codes, separated by commas.</p>
+                                    </div>
                                     <p id="browse-subtitle-status" role="status" class="text-xs text-amber-300"></p>
                                 </div>
                             </details>
