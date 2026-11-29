@@ -189,6 +189,47 @@ final class BrowseRssHandoffTest extends TestCase
         ]))->assertOk()->assertDontSee($unrelated->name);
     }
 
+    public function test_multiselect_subtitles_survive_browse_rss_and_saved_intent_handoff(): void
+    {
+        $member = User::factory()->create();
+        $member->rotateRssToken();
+        UserStat::query()->create([
+            'user_id' => $member->id,
+            'uploaded_bytes' => 1_000_000,
+            'downloaded_bytes' => 1,
+        ]);
+        $danish = Torrent::factory()->create(['name' => 'Multi Filter Danish']);
+        $japanese = Torrent::factory()->create(['name' => 'Multi Filter Japanese']);
+        $excluded = Torrent::factory()->create(['name' => 'Multi Filter Korean']);
+        foreach ([[$danish, 'da'], [$japanese, 'Japanese'], [$excluded, 'Korean']] as [$torrent, $subtitles]) {
+            TorrentMetadata::query()->create(['torrent_id' => $torrent->id, 'subtitles' => $subtitles]);
+        }
+
+        $languages = 'da,sv,no,fi,en,de,fr,es,nl,pl,pt,japanese,italian';
+        $criteria = ['q' => 'Multi Filter', 'subtitle_language' => $languages];
+        $this->actingAs($member)->get(route('torrents.index', $criteria))
+            ->assertOk()->assertSee('id="browse-subtitle-choices"', false)
+            ->assertSee($danish->name)->assertSee($japanese->name)->assertDontSee($excluded->name)
+            ->assertSee(e(route('account.rss.presets.create', $criteria)), false);
+
+        $this->post(route('account.saved-intents.store'), ['name' => 'Multi subtitle view', ...$criteria])
+            ->assertRedirect(route('account.saved-intents.index'));
+        self::assertSame($languages, SavedIntent::query()->where('user_id', $member->id)->firstOrFail()->criteria['subtitle_language']);
+
+        $this->get(route('account.rss.presets.create', $criteria))->assertOk()->assertSee('value="'.$languages.'"', false);
+        $this->post(route('account.rss.presets.store'), ['name' => 'Multi subtitle feed', ...$criteria])
+            ->assertRedirect(route('account.rss.index'));
+        $preset = RssFeedPreset::query()->where('user_id', $member->id)->firstOrFail();
+        self::assertSame($languages, $preset->filters['subtitle_language']);
+
+        foreach ([
+            route('rss.feed', ['token' => $member->rss_token, ...$criteria]),
+            route('rss.presets.feed', ['token' => $member->rss_token, 'preset' => $preset->public_id]),
+        ] as $url) {
+            $this->get($url)->assertOk()->assertSee($danish->name)->assertSee($japanese->name)->assertDontSee($excluded->name);
+        }
+    }
+
     public function test_rss_preset_handoff_is_hidden_when_rss_permission_is_revoked(): void
     {
         $member = User::factory()->create();
