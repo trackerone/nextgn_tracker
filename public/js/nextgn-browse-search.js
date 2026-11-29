@@ -21,16 +21,19 @@
     const subtitleStatus = document.getElementById('browse-subtitle-status');
     const subtitleClear = document.getElementById('browse-subtitle-clear');
     const subtitleDone = document.getElementById('browse-subtitle-done');
+    const subtitleManual = document.getElementById('browse-subtitle-manual');
 
-    if (subtitleValue && subtitlePanel && subtitleSummary && subtitleSearch && subtitleStatus && subtitleClear && subtitleDone) {
+    if (subtitleValue && subtitlePanel && subtitleSummary && subtitleSearch && subtitleStatus && subtitleClear && subtitleDone && subtitleManual) {
         const choices = [...subtitlePanel.querySelectorAll('[data-subtitle-choice]')];
         const selected = () => choices.filter(choice => choice.checked);
+        let extraValues = [];
+        const serialize = () => [...selected().map(choice => choice.value), ...extraValues].join(',');
         const updateSummary = () => {
-            const labels = selected().map(choice => choice.dataset.label);
+            const labels = [...selected().map(choice => choice.dataset.label), ...extraValues];
             subtitleSummary.textContent = labels.length ? labels.join(', ') : 'All subtitle languages';
         };
         const commit = () => {
-            subtitleValue.value = selected().map(choice => choice.value).join(',');
+            subtitleValue.value = serialize();
             updateSummary();
             subtitleStatus.textContent = '';
             subtitleValue.dispatchEvent(new Event('change', { bubbles: true }));
@@ -39,8 +42,8 @@
         for (const choice of choices) {
             choice.addEventListener('change', event => {
                 event.stopPropagation();
-                const next = selected().map(item => item.value).join(',');
-                if (Array.from(next).length > subtitleValue.maxLength) {
+                const next = serialize();
+                if (choice.checked && Array.from(next).length > subtitleValue.maxLength) {
                     choice.checked = false;
                     subtitleStatus.textContent = 'Too many languages selected. Remove a language first.';
                     return;
@@ -62,6 +65,7 @@
         });
         subtitleClear.addEventListener('click', () => {
             for (const choice of choices) choice.checked = false;
+            extraValues = [];
             commit();
         });
         subtitleDone.addEventListener('click', () => {
@@ -69,8 +73,25 @@
             subtitleSummary.focus();
         });
 
-        updateSummary();
-        subtitleValue.hidden = true;
+        const syncManual = () => {
+            const tokens = subtitleValue.value
+                .toLowerCase().replace(/\bn\s*\/\s*a\b/g, 'n-a')
+                .split(/[,;|/]+/).map(token => token.trim().replace(/\s+/g, ' '))
+                .filter(Boolean).map(token => token === 'n-a' ? 'n/a' : token);
+            const known = new Set();
+            for (const choice of choices) {
+                const aliases = [choice.value, choice.dataset.label.toLowerCase(), ...choice.dataset.aliases.split(',')];
+                const matches = tokens.filter(token => aliases.includes(token) || aliases.includes(token.replace(/[-_]/g, ' ')));
+                choice.checked = matches.length > 0;
+                for (const token of matches) known.add(token);
+            }
+            extraValues = [...new Set(tokens.filter(token => !known.has(token)))];
+            updateSummary();
+            subtitleStatus.textContent = '';
+        };
+        subtitleValue.addEventListener('change', syncManual);
+        subtitleManual.append(subtitleValue);
+        syncManual();
         subtitlePanel.hidden = false;
     }
 
