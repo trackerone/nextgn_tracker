@@ -87,15 +87,46 @@
                                 @endforeach
                             </select>
                         </label>
-                        <label class="block min-w-0 text-sm font-semibold text-slate-300">
-                            <span class="mb-1 block text-xs uppercase tracking-wide text-slate-500">Subtitle language</span>
-                            <input name="subtitle_language" list="browse-subtitle-languages" maxlength="255" value="{{ $filters['subtitle_language'] ?? '' }}" placeholder="Danish, da, …" class="w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-sm text-white">
-                        </label>
-                        <datalist id="browse-subtitle-languages">
-                            @foreach (\App\Support\Languages\LanguageMetadataOptions::labels() as $language)
-                                <option value="{{ $language }}"></option>
-                            @endforeach
-                        </datalist>
+                        @php
+                            $subtitleValue = (string) ($filters['subtitle_language'] ?? '');
+                            $subtitleOptions = [];
+                            foreach (\App\Support\Languages\LanguageMetadataOptions::labels() as $language) {
+                                $code = \App\Support\Languages\SubtitleLanguageMatcher::codes($language)[0] ?? $language;
+                                $subtitleOptions[$code] = $language;
+                            }
+                            foreach (\App\Support\Languages\SubtitleLanguageMatcher::codes($subtitleValue) as $code) {
+                                $subtitleOptions[$code] ??= $code;
+                            }
+                            asort($subtitleOptions, SORT_NATURAL | SORT_FLAG_CASE);
+                        @endphp
+                        <div id="browse-subtitle-filter" class="min-w-0 text-sm text-slate-300">
+                            <label for="browse-subtitle-value" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Subtitle languages</label>
+                            <input id="browse-subtitle-value" name="subtitle_language" maxlength="255" value="{{ $subtitleValue }}" placeholder="Danish, Swedish, …" class="w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-sm text-white">
+                            <details id="browse-subtitle-choices" hidden class="rounded-lg border border-slate-700 bg-slate-950/50">
+                                <summary class="cursor-pointer break-words px-3 py-2 text-sm text-white" id="browse-subtitle-summary">All subtitle languages</summary>
+                                <div class="space-y-2 border-t border-slate-700 p-2">
+                                    <p class="text-xs text-slate-400">Match any selected language.</p>
+                                    <label for="browse-subtitle-search" class="sr-only">Find a language</label>
+                                    <input id="browse-subtitle-search" type="search" placeholder="Find a language…" class="w-full rounded border border-slate-700 bg-slate-950 px-2 py-2 text-sm">
+                                    <div class="max-h-56 space-y-1 overflow-y-auto">
+                                        @foreach ($subtitleOptions as $code => $label)
+                                            <label data-subtitle-option class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-800">
+                                                <input type="checkbox" data-subtitle-choice value="{{ $code }}" data-label="{{ $label }}" data-aliases="{{ implode(',', \App\Support\Languages\SubtitleLanguageMatcher::variants((string) $code)) }}" @checked(in_array((string) $code, \App\Support\Languages\SubtitleLanguageMatcher::codes($subtitleValue), true))>
+                                                <span>{{ $label }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    <div class="flex flex-wrap justify-between gap-2">
+                                        <button type="button" id="browse-subtitle-clear" class="text-sm text-brand">Clear all</button>
+                                        <button type="button" id="browse-subtitle-done" class="rounded bg-brand px-3 py-1 text-sm font-semibold text-slate-950">Done</button>
+                                    </div>
+                                    <div id="browse-subtitle-manual" class="space-y-1">
+                                        <p class="text-xs text-slate-400">Or enter language names or codes, separated by commas.</p>
+                                    </div>
+                                    <p id="browse-subtitle-status" role="status" class="text-xs text-amber-300"></p>
+                                </div>
+                            </details>
+                        </div>
                         <label class="text-sm font-semibold text-slate-300">
                             <span class="mb-1 block text-xs uppercase tracking-wide text-slate-500">View</span>
                             <select name="grouped" class="w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-sm text-white">

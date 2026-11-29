@@ -89,7 +89,7 @@ final class SavedIntentRequest extends FormRequest
             'tmdb_id' => ['nullable', 'string', 'max:32'],
             'language' => ['nullable', 'string', 'max:32'],
             'audio_language' => ['nullable', 'string', 'max:32'],
-            'subtitle_language' => ['nullable', 'string', 'max:32'],
+            'subtitle_language' => ['nullable', 'string', 'max:255'],
             'subtitles' => ['nullable', 'string', 'max:255'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'order' => ['nullable', Rule::in(self::ORDER_OPTIONS)],
