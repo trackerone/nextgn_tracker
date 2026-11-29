@@ -48,10 +48,10 @@
         </header>
 
         <aside class="nextgn-browse-filters min-w-0 space-y-4">
-            <div class="rounded-xl border border-slate-800 bg-slate-900/75 p-4 shadow-lg shadow-slate-900/20">
-                <h2 class="mb-3 text-sm font-semibold text-white">Filters</h2>
+            <details id="browse-filter-panel" open class="rounded-xl border border-slate-800 bg-slate-900/75 p-4 shadow-lg shadow-slate-900/20">
+                <summary class="cursor-pointer text-sm font-semibold text-white">Filters</summary>
 
-                <form id="browse-filters" method="GET" action="{{ route('torrents.index') }}" class="space-y-3">
+                <form id="browse-filters" method="GET" action="{{ route('torrents.index') }}" class="mt-3 space-y-3">
                     @if ($types === [] && $resolutions === [] && $sources === [])
                         <p class="text-xs text-slate-400">Filter choices appear when approved torrents contain metadata.</p>
                     @endif
@@ -153,38 +153,41 @@
                     </div>
                 </form>
 
-                <form method="POST" action="{{ route('account.saved-intents.store') }}" class="mt-4 border-t border-slate-800 pt-4">
-                    @csrf
-                    <div data-browse-saved-filters>
-                        @foreach (['q', 'type', 'resolution', 'source', 'category_id', 'language', 'audio_language', 'subtitle_language', 'year', 'order', 'direction', 'grouped'] as $key)
-                            @if (($filters[$key] ?? '') !== '' && ($filters[$key] ?? null) !== null)
-                                <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
-                            @endif
-                        @endforeach
+                <details class="mt-4 border-t border-slate-800 pt-3">
+                    <summary class="cursor-pointer text-sm font-semibold text-slate-300">Saved views</summary>
+                    <form method="POST" action="{{ route('account.saved-intents.store') }}" class="mt-3">
+                        @csrf
+                        <div data-browse-saved-filters>
+                            @foreach (['q', 'type', 'resolution', 'source', 'category_id', 'language', 'audio_language', 'subtitle_language', 'year', 'order', 'direction', 'grouped'] as $key)
+                                @if (($filters[$key] ?? '') !== '' && ($filters[$key] ?? null) !== null)
+                                    <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
+                                @endif
+                            @endforeach
+                        </div>
+                        <label class="block text-sm font-semibold text-slate-300">
+                            <span class="mb-1 block text-xs uppercase tracking-wide text-slate-400">Saved view name</span>
+                            <input
+                                type="text"
+                                name="name"
+                                class="w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-brand focus:outline-none"
+                                placeholder="Browse view"
+                                required
+                            >
+                        </label>
+                        <div class="mt-3 flex flex-col gap-1">
+                            <button type="submit" class="rounded-lg border border-brand/70 px-5 py-2 text-sm font-semibold text-brand hover:bg-brand/10">Save current view</button>
+                            <span class="text-xs text-slate-500">Save these filters as a reusable view.</span>
+                        </div>
+                    </form>
+    
+                    <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-800 pt-4">
+                        <a href="{{ route('account.saved-intents.index') }}" class="inline-flex justify-center rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200">Saved views</a>
                     </div>
-                    <label class="block text-sm font-semibold text-slate-300">
-                        <span class="mb-1 block text-xs uppercase tracking-wide text-slate-400">Saved view name</span>
-                        <input
-                            type="text"
-                            name="name"
-                            class="w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-brand focus:outline-none"
-                            placeholder="Browse view"
-                            required
-                        >
-                    </label>
-                    <div class="mt-3 flex flex-col gap-1">
-                        <button type="submit" class="rounded-lg border border-brand/70 px-5 py-2 text-sm font-semibold text-brand hover:bg-brand/10">Save current view</button>
-                        <span class="text-xs text-slate-500">Save these filters as a reusable view.</span>
-                    </div>
-                </form>
-
-                <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-800 pt-4">
-                    <a href="{{ route('account.saved-intents.index') }}" class="inline-flex justify-center rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200">Saved views</a>
-                </div>
+                </details>
                 @if ($canRss)
                 <p class="mt-3 text-xs leading-5 text-slate-500">RSS uses your current filters. Tip: @include('partials.search-alias-guidance', ['variant' => 'examples'])</p>
                 @endif
-            </div>
+            </details>
         </aside>
 
         <section id="browse-results" aria-label="Search results" class="nextgn-browse-results min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60 shadow-lg shadow-slate-900/20">
@@ -192,8 +195,8 @@
                 $categoryQuery = request()->except(['page', 'category', 'category_id', 'type']);
                 $activeCategory = (string) ($filters['category_id'] ?? '');
             @endphp
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-3 py-2">
-                <nav class="flex max-w-full gap-1 overflow-x-auto" aria-label="Browse categories">
+            <div class="nextgn-browse-actions flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-3 py-2">
+                <nav class="nextgn-browse-categories flex max-w-full flex-wrap gap-1" aria-label="Browse categories">
                     <a href="{{ route('torrents.index', $categoryQuery) }}" @if ($activeCategory === '') aria-current="page" @endif class="shrink-0 rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800 aria-[current=page]:bg-brand/20 aria-[current=page]:text-white">All</a>
                     @foreach ($categories as $category)
                         <a href="{{ route('torrents.index', [...$categoryQuery, 'category_id' => $category->id]) }}" @if ($activeCategory === (string) $category->id) aria-current="page" @endif class="shrink-0 rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800 aria-[current=page]:bg-brand/20 aria-[current=page]:text-white">{{ $category->name }}</a>
