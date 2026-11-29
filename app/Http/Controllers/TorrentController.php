@@ -238,6 +238,10 @@ final class TorrentController extends Controller
             'metadataEnrichmentOutcome' => $metadataEnrichmentOutcome,
             'hasMetadataRecord' => $metadataRecordExists,
             'hasDisplayableMetadata' => $hasDisplayableMetadata,
+            'canEditPublishedMetadata' => $model->isVisible()
+                && $user instanceof User
+                && $user->isStaff()
+                && PermissionService::allow($user, 'torrent.edit'),
         ]);
     }
 

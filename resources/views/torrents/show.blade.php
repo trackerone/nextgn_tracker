@@ -13,6 +13,7 @@
     $metadataEnrichmentOutcome = $metadataEnrichmentOutcome ?? ['applied_fields' => [], 'conflicts' => []];
     $hasMetadataRecord = $hasMetadataRecord ?? false;
     $hasDisplayableMetadata = $hasDisplayableMetadata ?? false;
+    $canEditPublishedMetadata = $canEditPublishedMetadata ?? false;
     $eligibility = $eligibility ?? ['allowed' => false, 'reason' => 'ratio_too_low'];
     $eligibilityTitle = $eligibilityTitle ?? 'Download status';
     $eligibilityTone = $eligibilityTone ?? 'danger';
@@ -79,6 +80,9 @@
                         @can('download', $torrent)
                             <a href="{{ route('torrents.download', $torrent) }}" class="inline-flex items-center justify-center rounded-2xl bg-brand px-5 py-2 text-sm font-semibold text-slate-950 shadow-lg shadow-brand/30">Download .torrent</a>
                         @endcan
+                        @if ($canEditPublishedMetadata)
+                            <a href="{{ route('staff.torrents.metadata.edit', $torrent) }}" class="inline-flex items-center justify-center rounded-2xl border border-amber-500/60 px-5 py-2 text-sm font-semibold text-amber-200 hover:border-amber-300">Edit metadata</a>
+                        @endif
                         <form method="POST" action="{{ route('torrents.follow.store', $torrent) }}">
                             @csrf
                             <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-emerald-500/60 px-5 py-2 text-sm font-semibold text-emerald-200 hover:border-emerald-400 sm:w-auto">{{ in_array($metadata['type'] ?? null, ['tv', 'series', 'episode', 'tv_episode'], true) ? 'Follow series' : 'Follow title' }}</button>

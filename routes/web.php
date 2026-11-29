@@ -36,6 +36,7 @@ use App\Http\Controllers\RssPresetFeedController;
 use App\Http\Controllers\RssTorrentDownloadController;
 use App\Http\Controllers\SavedIntentController;
 use App\Http\Controllers\ScrapeController;
+use App\Http\Controllers\Staff\PublishedTorrentMetadataController;
 use App\Http\Controllers\StaffAlphaFeedbackController;
 use App\Http\Controllers\Sysop\CategorySettingsController;
 use App\Http\Controllers\Sysop\HnrSettingsController;
@@ -245,6 +246,11 @@ Route::middleware(['auth', 'staff', 'can:isAdmin', $adminThrottle])->group(funct
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'staff', $moderationThrottle])->prefix('staff')->name('staff.')->group(function (): void {
+    Route::get('/torrents/{torrent}/metadata/edit', [PublishedTorrentMetadataController::class, 'edit'])
+        ->name('torrents.metadata.edit');
+    Route::patch('/torrents/{torrent}/metadata', [PublishedTorrentMetadataController::class, 'update'])
+        ->name('torrents.metadata.update');
+
     Route::get('/alpha-feedback', [StaffAlphaFeedbackController::class, 'index'])
         ->name('alpha-feedback.index');
     Route::get('/alpha-feedback/{alphaFeedback}', [StaffAlphaFeedbackController::class, 'show'])
