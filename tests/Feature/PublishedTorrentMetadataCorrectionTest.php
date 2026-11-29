@@ -98,6 +98,34 @@ final class PublishedTorrentMetadataCorrectionTest extends TestCase
         self::assertSame('Legacy preserved NFO', $effective['nfo']);
     }
 
+    public function test_legacy_values_must_fit_canonical_columns_or_be_corrected_explicitly(): void
+    {
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
+        $torrent = Torrent::factory()->create([
+            'name' => 'Legacy.Subtitle.Release.720p',
+            'imdb_id' => 'tt12345678901234567890',
+        ]);
+
+        $this->actingAs($staff)->patch(route('staff.torrents.metadata.update', $torrent), [
+            'subtitles' => 'da',
+            'metadata_revision' => $this->revision($torrent),
+            'reason' => 'Correct subtitle metadata on a legacy release',
+        ])->assertSessionHasErrors('imdb_id');
+
+        self::assertNull($torrent->fresh('metadata')->metadata);
+        self::assertSame(0, AuditLog::query()->where('action', 'torrent.metadata.corrected')->count());
+
+        $this->patch(route('staff.torrents.metadata.update', $torrent), [
+            'subtitles' => 'da',
+            'imdb_id' => 'tt12345678',
+            'metadata_revision' => $this->revision($torrent),
+            'reason' => 'Fix invalid legacy IMDb ID and Danish subtitle metadata',
+        ])->assertRedirect(route('torrents.show', $torrent));
+
+        self::assertSame('tt12345678', TorrentMetadataView::forTorrent($torrent->fresh('metadata'))['imdb_id']);
+        self::assertSame('da', TorrentMetadataView::forTorrent($torrent->fresh('metadata'))['subtitles']);
+    }
+
     public function test_stale_form_cannot_overwrite_another_moderators_newer_metadata_correction(): void
     {
         $first = User::factory()->create(['role' => User::ROLE_MODERATOR]);

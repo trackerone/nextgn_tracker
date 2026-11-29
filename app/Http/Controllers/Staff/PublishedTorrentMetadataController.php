@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 final class PublishedTorrentMetadataController extends Controller
@@ -97,8 +98,24 @@ final class PublishedTorrentMetadataController extends Controller
             $record = $locked->metadata()->firstOrNew([]);
 
             if (! $record->exists) {
-                // The new canonical record must retain all legacy effective
-                // fields (including NFO), not hide them with NULL values.
+                // When first creating a canonical metadata row, verify the
+                // inherited legacy values against the destination schema.
+                // Never silently truncate an old ID/field or write values
+                // that differ from the field-level audit.
+                Validator::make(array_replace($before, $validated), [
+                    'title' => ['nullable', 'string', 'max:255'],
+                    'type' => ['nullable', 'string', 'max:32'],
+                    'resolution' => ['nullable', 'string', 'max:32'],
+                    'source' => ['nullable', 'string', 'max:64'],
+                    'release_group' => ['nullable', 'string', 'max:64'],
+                    'language' => ['nullable', 'string', 'max:32'],
+                    'audio_language' => ['nullable', 'string', 'max:32'],
+                    'subtitle_language' => ['nullable', 'string', 'max:32'],
+                    'subtitles' => ['nullable', 'string', 'max:255'],
+                    'imdb_id' => ['nullable', 'string', 'max:16'],
+                    'tmdb_id' => ['nullable', 'integer', 'min:1'],
+                ])->validate();
+
                 $record->fill($before);
             }
 
