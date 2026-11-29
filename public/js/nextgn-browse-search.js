@@ -6,6 +6,14 @@
         return;
     }
 
+    const filterPanel = document.getElementById('browse-filter-panel');
+    if (filterPanel) {
+        const compact = window.matchMedia('(max-width: 1023px)');
+        const applyLayout = () => { filterPanel.open = !compact.matches; };
+        applyLayout();
+        compact.addEventListener('change', applyLayout);
+    }
+
     let timer;
     let pending;
 

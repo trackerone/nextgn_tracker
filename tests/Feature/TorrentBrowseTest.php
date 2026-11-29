@@ -811,6 +811,8 @@ final class TorrentBrowseTest extends TestCase
             $page->assertSee($torrent->name)
                 ->assertSee('class="nextgn-results-table', false)
                 ->assertSee('nextgn-results-viewport', false)
+                ->assertSee('id="browse-filter-panel" open', false)
+                ->assertSee('nextgn-browse-categories flex max-w-full flex-wrap', false)
                 ->assertSee('data-label="Size"', false)
                 ->assertSee('data-label="Seed"', false)
                 ->assertSee('data-label="Leech"', false)
@@ -824,8 +826,11 @@ final class TorrentBrowseTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/^\\s*\\/\\//m', $css);
         $this->assertStringContainsString('.nextgn-results-viewport', $css);
         $this->assertStringContainsString('overflow-x: visible;', $css);
-        $this->assertStringContainsString('grid-template-columns: repeat(2, minmax(0, 1fr))', $css);
-        $this->assertStringContainsString('content: attr(data-label)', $css);
+        $this->assertStringContainsString('grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, .65fr))', $css);
+        $this->assertStringContainsString('clip-path: none;', $css);
+        $this->assertStringContainsString('position: static;', $css);
+        $this->assertStringNotContainsString('clip: rect(', $css);
+        $this->assertStringNotContainsString('.nextgn-results-table', (string) file_get_contents(resource_path('css/app.css')));
         $this->assertStringContainsString('td[colspan]', $css);
     }
 }

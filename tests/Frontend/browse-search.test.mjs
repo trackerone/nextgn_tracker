@@ -5,7 +5,10 @@ import test from 'node:test';
 
 const source = readFileSync(new URL('../../public/js/nextgn-browse-search.js', import.meta.url), 'utf8');
 
-function startBrowse() {
+function startBrowse(compact = false) {
+    const filterPanel = { open: true };
+    const mediaEvents = {};
+    const media = { matches: compact, addEventListener(type, handler) { mediaEvents[type] = handler; } };
     const inputEvents = {};
     const formEvents = {};
     const timers = new Map();
@@ -31,6 +34,7 @@ function startBrowse() {
         },
     };
     const window = {
+        matchMedia(query) { assert.equal(query, '(max-width: 1023px)'); return media; },
         location: {
             href: 'https://tracker.example/torrents?page=3&resolution=1080p',
             search: '?page=3&resolution=1080p',
@@ -52,7 +56,7 @@ function startBrowse() {
     };
     const document = {
         getElementById(id) {
-            return { 'browse-query': input, 'browse-search-status': status }[id] ?? null;
+            return { 'browse-query': input, 'browse-search-status': status, 'browse-filter-panel': filterPanel }[id] ?? null;
         },
         querySelector(selector) {
             if (!['#browse-results', '[data-browse-saved-filters]'].includes(selector)) return null;
@@ -87,6 +91,7 @@ function startBrowse() {
         fetch, AbortController, URL,
     }, { filename: 'nextgn-browse-search.js' });
     return {
+        filterPanel, media, mediaEvents,
         input,
         inputEvents,
         formEvents,
@@ -168,4 +173,19 @@ test('changing subtitle language refreshes Browse and RSS criteria instead of le
     assert.equal(url.searchParams.get('subtitle_language'), 'Danish');
     assert.equal(browser.replaced.at(-1).selector, '[data-browse-saved-filters]');
     assert.equal(browser.status.visible, false);
+});
+
+test('filters start collapsed on mobile, stay open on desktop and remain usable after search', async () => {
+    const mobile = startBrowse(true);
+    assert.equal(mobile.filterPanel.open, false);
+    mobile.filterPanel.open = true;
+    mobile.input.value = '22';
+    mobile.inputEvents.input({ isComposing: false });
+    await mobile.flush();
+    assert.equal(mobile.filterPanel.open, true);
+    const desktop = startBrowse(false);
+    assert.equal(desktop.filterPanel.open, true);
+    desktop.media.matches = true;
+    desktop.mediaEvents.change();
+    assert.equal(desktop.filterPanel.open, false);
 });
