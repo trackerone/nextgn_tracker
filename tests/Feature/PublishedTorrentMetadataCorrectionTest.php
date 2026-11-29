@@ -132,7 +132,10 @@ final class PublishedTorrentMetadataCorrectionTest extends TestCase
         $torrent = Torrent::factory()->create();
 
         $this->actingAs($staff)->patch(route('staff.torrents.metadata.update', $torrent), [
-            'subtitles' => implode(',', array_fill(0, 80, 'ab')),
+            'subtitles' => implode(',', array_map(
+                static fn (int $i): string => chr(97 + intdiv($i, 26)).chr(97 + $i % 26),
+                range(0, 79),
+            )),
             'metadata_revision' => $this->revision($torrent),
             'reason' => 'Testing normalized length limits before saving',
         ])->assertSessionHasErrors('subtitles');
