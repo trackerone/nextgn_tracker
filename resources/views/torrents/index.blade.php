@@ -179,7 +179,7 @@
                             <span class="text-xs text-slate-500">Save these filters as a reusable view.</span>
                         </div>
                     </form>
-    
+
                     <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-800 pt-4">
                         <a href="{{ route('account.saved-intents.index') }}" class="inline-flex justify-center rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200">Saved views</a>
                     </div>
@@ -230,13 +230,13 @@
                     <table class="nextgn-results-table w-full text-sm">
                         <thead class="bg-slate-950/60 text-[11px] uppercase tracking-wide text-slate-500">
                             <tr>
-                                <th class="px-3 py-2 text-left font-semibold">Name / release title</th>
-                                <th class="px-3 py-2 text-right font-semibold">Size</th>
-                                <th class="px-3 py-2 text-right font-semibold">Seed</th>
-                                <th class="px-3 py-2 text-right font-semibold">Leech</th>
-                                <th class="px-3 py-2 text-right font-semibold">Snatches</th>
-                                <th class="px-3 py-2 text-right font-semibold">Added</th>
-                                <th class="px-3 py-2 text-right font-semibold">Download</th>
+                                <th scope="col" class="px-3 py-2 text-left font-semibold">Name / release title</th>
+                                <th scope="col" class="px-3 py-2 text-right font-semibold">Size</th>
+                                <th scope="col" class="px-3 py-2 text-right font-semibold">Seed</th>
+                                <th scope="col" class="px-3 py-2 text-right font-semibold">Leech</th>
+                                <th scope="col" class="px-3 py-2 text-right font-semibold">Snatches</th>
+                                <th scope="col" class="px-3 py-2 text-right font-semibold">Added</th>
+                                <th scope="col" class="px-3 py-2 text-right font-semibold">Download</th>
                             </tr>
                         </thead>
                         @forelse ($releaseFamilies as $family)
@@ -317,13 +317,13 @@
                     <table class="nextgn-results-table w-full divide-y divide-slate-800 text-sm">
                         <thead class="bg-slate-900/80 text-[11px] uppercase tracking-wide text-slate-500">
                             <tr>
-                                <th class="px-3 py-2 text-left">Name / release title</th>
-                                <th class="px-3 py-2 text-right">Size</th>
-                                <th class="px-3 py-2 text-right">Seed</th>
-                                <th class="px-3 py-2 text-right">Leech</th>
-                                <th class="px-3 py-2 text-right">Snatches</th>
-                                <th class="px-3 py-2 text-right">Added</th>
-                                <th class="px-3 py-2 text-right">Download</th>
+                                <th scope="col" class="px-3 py-2 text-left">Name / release title</th>
+                                <th scope="col" class="px-3 py-2 text-right">Size</th>
+                                <th scope="col" class="px-3 py-2 text-right">Seed</th>
+                                <th scope="col" class="px-3 py-2 text-right">Leech</th>
+                                <th scope="col" class="px-3 py-2 text-right">Snatches</th>
+                                <th scope="col" class="px-3 py-2 text-right">Added</th>
+                                <th scope="col" class="px-3 py-2 text-right">Download</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800 text-slate-100">
