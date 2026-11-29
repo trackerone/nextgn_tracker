@@ -56,6 +56,7 @@ use App\Http\Controllers\TorrentController;
 use App\Http\Controllers\TorrentDownloadController;
 use App\Http\Controllers\TorrentFollowController;
 use App\Http\Controllers\TorrentModerationController;
+use App\Http\Controllers\Staff\PublishedTorrentMetadataController;
 use App\Http\Controllers\TorrentUploadController;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\WatchCenterController;
@@ -245,6 +246,11 @@ Route::middleware(['auth', 'staff', 'can:isAdmin', $adminThrottle])->group(funct
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'staff', $moderationThrottle])->prefix('staff')->name('staff.')->group(function (): void {
+    Route::get('/torrents/{torrent}/metadata/edit', [PublishedTorrentMetadataController::class, 'edit'])
+        ->name('torrents.metadata.edit');
+    Route::patch('/torrents/{torrent}/metadata', [PublishedTorrentMetadataController::class, 'update'])
+        ->name('torrents.metadata.update');
+
     Route::get('/alpha-feedback', [StaffAlphaFeedbackController::class, 'index'])
         ->name('alpha-feedback.index');
     Route::get('/alpha-feedback/{alphaFeedback}', [StaffAlphaFeedbackController::class, 'show'])

@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Http\Resources\Support\TorrentMetadataView;
+use App\Models\AuditLog;
+use App\Models\Torrent;
+use App\Models\TorrentMetadata;
+use App\Models\User;
+use App\Services\Rss\RssFeedFilterNormalizer;
+use App\Services\Rss\TorrentRssFilterMatcher;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+final class PublishedTorrentMetadataCorrectionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_staff_corrects_published_subtitles_without_republishing_and_feed_matches(): void
+    {
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
+        $torrent = Torrent::factory()->create([
+            'name' => '22.Jump.Street.2014.DKSUBS.720p.BluRay.x264-iRL',
+        ]);
+        TorrentMetadata::query()->create([
+            'torrent_id' => $torrent->id,
+            'title' => '22 Jump Street',
+            'nfo' => 'Original NFO',
+            'raw_payload' => ['original' => 'unchanged'],
+        ]);
+        $original = $torrent->only([
+            'id', 'slug', 'info_hash', 'storage_path', 'user_id', 'published_at',
+            'status', 'uploaded_at', 'completed',
+        ]);
+        $matcher = app(TorrentRssFilterMatcher::class);
+        $filters = app(RssFeedFilterNormalizer::class)->normalize([
+            'q' => '22', 'subtitle_language' => 'Danish',
+        ]);
+        self::assertFalse($matcher->matches($torrent, $filters));
+
+        $this->actingAs($staff)->get(route('torrents.show', $torrent))
+            ->assertOk()->assertSee('Edit metadata');
+        $this->get(route('staff.torrents.metadata.edit', $torrent))
+            ->assertOk()->assertSee('Correct release metadata')
+            ->assertSee('Original NFO', false); // source is deliberately not editable
+
+        $response = $this->patch(route('staff.torrents.metadata.update', $torrent), [
+            'subtitles' => 'Danish, Swedish, Norwegian',
+            'reason' => 'Verified actual subtitle languages against the release files',
+        ]);
+        $response->assertRedirect(route('torrents.show', $torrent));
+
+        $reloaded = $torrent->fresh('metadata');
+        self::assertSame('da, sv, no', TorrentMetadataView::forTorrent($reloaded)['subtitles']);
+        self::assertSame('Original NFO', $reloaded->metadata?->nfo);
+        self::assertSame(['original' => 'unchanged'], $reloaded->metadata?->raw_payload);
+        self::assertSame($original, $reloaded->only(array_keys($original)));
+        self::assertTrue($matcher->matches($reloaded, $filters));
+
+        $audit = AuditLog::query()->where('action', 'torrent.metadata.corrected')->firstOrFail();
+        self::assertSame($staff->id, $audit->user_id);
+        self::assertSame('da, sv, no', $audit->metadata['changes']['subtitles']['after']);
+        self::assertNull($audit->metadata['changes']['subtitles']['before']);
+        self::assertSame('Verified actual subtitle languages against the release files', $audit->metadata['reason']);
+
+        $this->get(route('torrents.index', [
+            'q' => '22', 'subtitle_language' => 'da', 'grouped' => '0',
+        ]))->assertOk()->assertSee($torrent->name);
+    }
+
+    public function test_staff_can_correct_release_metadata_on_a_legacy_only_torrent_without_hiding_old_nfo(): void
+    {
+        $staff = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $torrent = Torrent::factory()->create([
+            'name' => 'Legacy.2024.DKSUBS.1080p',
+            'type' => 'movie',
+            'source' => 'BluRay',
+            'resolution' => '1080p',
+            'nfo_text' => 'Legacy preserved NFO',
+        ]);
+
+        $this->actingAs($staff)->patch(route('staff.torrents.metadata.update', $torrent), [
+            'subtitles' => 'da',
+            'reason' => 'Verified Danish subtitle track on original release',
+        ])->assertRedirect(route('torrents.show', $torrent));
+
+        $effective = TorrentMetadataView::forTorrent($torrent->fresh('metadata'));
+        self::assertSame('da', $effective['subtitles']);
+        self::assertSame('movie', $effective['type']);
+        self::assertSame('BluRay', $effective['source']);
+        self::assertSame('1080p', $effective['resolution']);
+        self::assertSame('Legacy preserved NFO', $effective['nfo']);
+    }
+
+    public function test_regular_user_and_uploader_cannot_edit_published_metadata_even_when_they_uploaded_it(): void
+    {
+        $torrent = Torrent::factory()->create();
+        $uploader = $torrent->uploader ?? User::query()->findOrFail($torrent->user_id);
+
+        $this->actingAs($uploader)->get(route('torrents.show', $torrent))
+            ->assertOk()->assertDontSee('Edit metadata');
+        $this->get(route('staff.torrents.metadata.edit', $torrent))->assertForbidden();
+        $this->patch(route('staff.torrents.metadata.update', $torrent), [
+            'subtitles' => 'da',
+            'reason' => 'Attempt to alter published subtitle metadata',
+        ])->assertForbidden();
+        self::assertNull(TorrentMetadataView::forTorrent($torrent->fresh())['subtitles']);
+        self::assertDatabaseCount('audit_logs', 0);
+    }
+
+    public function test_does_not_correct_unpublished_torrents_or_allow_unvalidated_input(): void
+    {
+        $staff = User::factory()->create(['role' => User::ROLE_SYSOP]);
+        $pending = Torrent::factory()->create([
+            'status' => Torrent::STATUS_PENDING,
+            'is_approved' => false,
+        ]);
+        $this->actingAs($staff)
+            ->get(route('staff.torrents.metadata.edit', $pending))->assertNotFound();
+        $this->patch(route('staff.torrents.metadata.update', $pending), [
+            'subtitles' => 'da',
+            'reason' => 'Reject editing while pending',
+        ])->assertNotFound();
+
+        $published = Torrent::factory()->create();
+        $this->patch(route('staff.torrents.metadata.update', $published), [
+            'subtitles' => 'da',
+        ])->assertSessionHasErrors('reason');
+
+        $this->patch(route('staff.torrents.metadata.update', $published), [
+            'subtitles' => str_repeat('a', 256),
+            'reason' => 'A reason for this correction',
+        ])->assertSessionHasErrors('subtitles');
+
+        $this->patch(route('staff.torrents.metadata.update', $published), [
+            'info_hash' => 'FALSETORRENT',
+            'status' => 'pending',
+            'reason' => 'Attempt to alter immutable identity fields',
+        ])->assertRedirect(route('torrents.show', $published));
+        self::assertSame(Torrent::STATUS_PUBLISHED, $published->fresh()->status->value);
+        self::assertDatabaseCount('audit_logs', 0);
+    }
+}
