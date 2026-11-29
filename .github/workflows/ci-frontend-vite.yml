@@ -35,5 +35,8 @@ jobs:
       - name: Browse responsive layout (Chromium)
         run: node --test tests/Frontend/browse-layout.browser.test.mjs
 
+      - name: Release detail layout (Chromium)
+        run: node --test tests/Frontend/release-layout.browser.test.mjs
+
       - name: Build
         run: npm run build
