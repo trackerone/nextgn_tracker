@@ -70,7 +70,7 @@
         @endif
         <div class="nextgn-release-card rounded-2xl border border-slate-800 bg-slate-900/70">
             <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                <div>
+                <div class="min-w-0">
                     <p class="text-xs uppercase tracking-[0.2em] text-emerald-400">{{ $torrent->isApproved() ? 'Approved torrent' : 'Torrent '.$torrent->status->value }}</p>
                     <h1 class="nextgn-release-title mt-2 font-bold text-white">{{ $torrent->name }}</h1>
                     <p class="mt-1 text-sm text-slate-400">Uploaded {{ optional($torrent->uploadedAtForDisplay())->toDayDateTimeString() ?? 'recently' }} by @if ($torrent->uploader)<a href="{{ route('users.show', ['user' => $torrent->uploader->publicProfileRouteKey()]) }}" class="font-semibold text-cyan-200 hover:text-cyan-100">{{ $torrent->uploader->name }}</a>@else Unknown @endif</p>
@@ -90,10 +90,60 @@
                     </div>
                 @endauth
             </div>
-            <div @class(['nextgn-release-overview', 'nextgn-release-with-poster' => ($film['poster'] ?? null) !== null])>
-                @if (($film['poster'] ?? null) !== null)
-                    <img src="{{ $film['poster'] }}" alt="" width="144" height="216" class="nextgn-release-poster">
-                @endif
+            @if ($film !== null)
+                <section class="nextgn-film-panel nextgn-film-body" aria-labelledby="film-heading">
+                    @if ($film['backdrop'] !== null)
+                        <img src="{{ $film['backdrop'] }}" alt="" decoding="async" class="nextgn-film-backdrop">
+                    @endif
+
+                    <div @class(['nextgn-film-grid', 'nextgn-film-grid-with-trailer' => $film['trailer'] !== null])>
+                        <div class="min-w-0">
+                            <div @class(['nextgn-film-intro', 'nextgn-film-intro-with-poster' => $film['poster'] !== null])>
+                                @if ($film['poster'] !== null)
+                                    <img src="{{ $film['poster'] }}" alt="" width="144" height="216" class="nextgn-release-poster">
+                                @endif
+                                <div class="min-w-0 space-y-2">
+                                    <h2 id="film-heading" class="text-xl font-bold text-white">
+                                        {{ $film['title'] ?? $torrent->name }}@if ($film['year'] !== null) ({{ $film['year'] }})@endif
+                                    </h2>
+                                    @if ($film['overview'] !== null)
+                                        <p class="max-w-prose text-sm leading-relaxed text-slate-200">{{ $film['overview'] }}</p>
+                                    @endif
+                                </div>
+                            </div>
+                            @if ($film['cast'] !== [])
+                                <h3 class="mt-3 text-sm font-semibold text-white">Cast</h3>
+                                <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-2">
+                                    @foreach (array_slice($film['cast'], 0, 6) as $person)
+                                        @include('torrents.partials.cast-member', ['person' => $person])
+                                    @endforeach
+                                </ul>
+                                @if (count($film['cast']) > 6)
+                                    <details class="mt-2">
+                                        <summary class="cursor-pointer text-xs text-cyan-200">Show full cast</summary>
+                                        <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-2">
+                                            @foreach (array_slice($film['cast'], 6) as $person)
+                                                @include('torrents.partials.cast-member', ['person' => $person])
+                                            @endforeach
+                                        </ul>
+                                    </details>
+                                @endif
+                            @endif
+                        </div>
+                        @if ($film['trailer'] !== null)
+                            <div class="min-w-0">
+                                <h3 class="mb-2 text-sm font-semibold text-white">Trailer</h3>
+                                <div class="nextgn-release-trailer overflow-hidden rounded-xl bg-slate-950">
+                                    <a href="https://www.youtube.com/watch?v={{ $film['trailer'] }}" data-trailer-id="{{ $film['trailer'] }}" class="flex h-full w-full items-center justify-center bg-cover bg-center text-sm font-semibold text-white" style="background-image: url('https://i.ytimg.com/vi/{{ $film['trailer'] }}/hqdefault.jpg')">
+                                        <span class="rounded-lg bg-slate-950/90 px-5 py-3">Play trailer</span>
+                                    </a>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                </section>
+            @endif
+            <div class="nextgn-release-overview">
                 <div class="nextgn-release-info">
                     <nav class="nextgn-release-links" aria-label="Release documents and sources">
                         @if ($contentFiles !== [])
@@ -157,60 +207,7 @@
             @if (($nfoText ?? '') !== '')
                 <details id="release-nfo" class="nextgn-release-document">
                     <summary class="nextgn-release-summary">NFO</summary>
-                    <pre class="nextgn-nfo-text">{{ $nfoText }}</pre>
-                </details>
-            @endif
-            @if ($film !== null)
-                <details class="nextgn-film-panel">
-                    <summary class="nextgn-release-summary">Film information @if ($film['trailer'] !== null) &amp; trailer @endif</summary>
-                    <section class="nextgn-film-body" aria-labelledby="film-heading">
-                        @if ($film['backdrop'] !== null)
-                            <img src="{{ $film['backdrop'] }}" alt="" decoding="async" class="nextgn-film-backdrop">
-                        @endif
-
-                        <div @class(['nextgn-film-grid', 'nextgn-film-grid-with-trailer' => $film['trailer'] !== null])>
-                            <div class="min-w-0">
-                                <div class="flex items-start gap-4">
-                                    <div class="min-w-0 space-y-2">
-                                        <h2 id="film-heading" class="text-xl font-bold text-white">
-                                            {{ $film['title'] ?? $torrent->name }}@if ($film['year'] !== null) ({{ $film['year'] }})@endif
-                                        </h2>
-                                        @if ($film['overview'] !== null)
-                                            <p class="max-w-prose text-sm leading-relaxed text-slate-200">{{ $film['overview'] }}</p>
-                                        @endif
-                                    </div>
-                                </div>
-                                @if ($film['cast'] !== [])
-                                    <h3 class="mt-3 text-sm font-semibold text-white">Cast</h3>
-                                    <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-2">
-                                        @foreach (array_slice($film['cast'], 0, 6) as $person)
-                                            @include('torrents.partials.cast-member', ['person' => $person])
-                                        @endforeach
-                                    </ul>
-                                    @if (count($film['cast']) > 6)
-                                        <details class="mt-2">
-                                            <summary class="cursor-pointer text-xs text-cyan-200">Show full cast</summary>
-                                            <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-2">
-                                                @foreach (array_slice($film['cast'], 6) as $person)
-                                                    @include('torrents.partials.cast-member', ['person' => $person])
-                                                @endforeach
-                                            </ul>
-                                        </details>
-                                    @endif
-                                @endif
-                            </div>
-                            @if ($film['trailer'] !== null)
-                                <div class="min-w-0">
-                                    <h3 class="mb-2 text-sm font-semibold text-white">Trailer</h3>
-                                    <div class="nextgn-release-trailer overflow-hidden rounded-xl bg-slate-950">
-                                        <a href="https://www.youtube.com/watch?v={{ $film['trailer'] }}" data-trailer-id="{{ $film['trailer'] }}" class="flex h-full w-full items-center justify-center bg-cover bg-center text-sm font-semibold text-white" style="background-image: url('https://i.ytimg.com/vi/{{ $film['trailer'] }}/hqdefault.jpg')">
-                                            <span class="rounded-lg bg-slate-950/90 px-5 py-3">Play trailer</span>
-                                        </a>
-                                    </div>
-                                </div>
-                            @endif
-                        </div>
-                    </section>
+                    <pre class="nextgn-nfo-text" tabindex="0" aria-label="Release NFO">{{ $nfoText }}</pre>
                 </details>
             @endif
             @if (($releaseAdvice['upgrade_available'] ?? false) === true)
