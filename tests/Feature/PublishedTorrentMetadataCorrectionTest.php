@@ -32,8 +32,9 @@ final class PublishedTorrentMetadataCorrectionTest extends TestCase
         ]);
         $original = $torrent->only([
             'id', 'slug', 'info_hash', 'storage_path', 'user_id', 'published_at',
-            'status', 'uploaded_at', 'completed',
+            'status', 'completed',
         ]);
+        $originalUploadedAt = $torrent->uploaded_at?->toISOString();
         $matcher = app(TorrentRssFilterMatcher::class);
         $filters = app(RssFeedFilterNormalizer::class)->normalize([
             'q' => '22', 'subtitle_language' => 'Danish',
@@ -57,6 +58,7 @@ final class PublishedTorrentMetadataCorrectionTest extends TestCase
         self::assertSame('Original NFO', $reloaded->metadata?->nfo);
         self::assertSame(['original' => 'unchanged'], $reloaded->metadata?->raw_payload);
         self::assertSame($original, $reloaded->only(array_keys($original)));
+        self::assertSame($originalUploadedAt, $reloaded->uploaded_at?->toISOString());
         self::assertTrue($matcher->matches($reloaded, $filters));
 
         $audit = AuditLog::query()->where('action', 'torrent.metadata.corrected')->firstOrFail();
