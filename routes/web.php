@@ -381,6 +381,9 @@ Route::middleware(['auth'])->group(function (): void {
         ->middleware('permission:torrent.browse')->name('my.follows');
     Route::post('/my/follows', [TorrentFollowController::class, 'store'])
         ->middleware('permission:torrent.browse')->name('my.follows.store');
+    Route::delete('/my/follows/{follow}', [TorrentFollowController::class, 'destroy'])
+        ->whereNumber('follow')
+        ->middleware('permission:torrent.browse')->name('my.follows.destroy');
     Route::get('/my/watch-center', WatchCenterController::class)
         ->middleware('permission:watch.access')->name('my.watch-center');
     Route::get('/my/saved-views', [SavedIntentController::class, 'index'])

@@ -18,10 +18,19 @@
 
         @forelse ($inboxItems as $item)
             <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-                <h2 class="text-lg font-semibold text-white">{{ $item['follow']->title }}</h2>
-                <p class="mt-1 text-xs text-slate-400">
-                    {{ $item['follow']->type ?? 'any type' }} · {{ $item['follow']->resolution ?? 'any resolution' }} · {{ $item['follow']->source ?? 'any source' }} · {{ $item['follow']->year ?? 'any year' }}
-                </p>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <h2 class="break-words text-lg font-semibold text-white">{{ $item['follow']->title }}</h2>
+                        <p class="mt-1 text-xs text-slate-400">
+                            {{ $item['follow']->type ?? 'any type' }} · {{ $item['follow']->resolution ?? 'any resolution' }} · {{ $item['follow']->source ?? 'any source' }} · {{ $item['follow']->year ?? 'any year' }}
+                        </p>
+                    </div>
+                    <form method="POST" action="{{ route('my.follows.destroy', $item['follow']) }}">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" aria-label="Unfollow {{ $item['follow']->title }}" class="rounded-xl border border-rose-500/50 px-3 py-2 text-sm font-semibold text-rose-200 hover:border-rose-400 hover:text-rose-100">Unfollow</button>
+                    </form>
+                </div>
 
                 <div class="mt-4 space-y-3">
                     @forelse ($item['families'] as $family)
