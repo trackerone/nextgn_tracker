@@ -44,7 +44,7 @@ final class PublishedTorrentMetadataCorrectionTest extends TestCase
             ->assertOk()->assertSee('Edit metadata');
         $this->get(route('staff.torrents.metadata.edit', $torrent))
             ->assertOk()->assertSee('Correct release metadata')
-            ->assertSee('Original NFO', false); // source is deliberately not editable
+            ->assertDontSee('Original NFO'); // NFO is intentionally read-only here
 
         $response = $this->patch(route('staff.torrents.metadata.update', $torrent), [
             'subtitles' => 'Danish, Swedish, Norwegian',
