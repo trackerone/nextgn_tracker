@@ -188,3 +188,8 @@
         font-size: .75rem;
     }
 }
+
+/* A filtered checkbox row must remain hidden even with utility display classes. */
+#browse-subtitle-filter [data-subtitle-option][hidden] {
+    display: none;
+}
