@@ -97,6 +97,19 @@
 
     let timer;
     let pending;
+    let retryUntil = 0;
+
+    const showCooldown = () => {
+        const seconds = Math.max(1, Math.ceil((retryUntil - Date.now()) / 1000));
+        status.textContent = `Too many search requests. Try again in ${seconds} seconds. Previous results are still shown.`;
+        status.classList.remove('sr-only');
+    };
+
+    const retryDelay = (header) => {
+        const seconds = header && /^\d+$/.test(header) ? Number(header) : NaN;
+        const date = header ? Date.parse(header) : NaN;
+        return Math.max(1000, Number.isFinite(seconds) ? seconds * 1000 : Number.isFinite(date) ? date - Date.now() : 60000);
+    };
 
     const cancel = () => {
         window.clearTimeout(timer);
@@ -104,6 +117,11 @@
     };
 
     const refresh = async () => {
+        if (Date.now() < retryUntil) {
+            showCooldown();
+            return;
+        }
+
         const current = new AbortController();
         pending = current;
         const url = new URL(form.action, window.location.href);
@@ -124,6 +142,14 @@
                 headers: { Accept: 'text/html' },
                 signal: current.signal,
             });
+            if (current.signal.aborted) {
+                return;
+            }
+            if (response.status === 429) {
+                retryUntil = Date.now() + retryDelay(response.headers.get('Retry-After'));
+                showCooldown();
+                return;
+            }
             if (!response.ok || response.redirected) {
                 throw new Error('Browse search failed');
             }
@@ -145,6 +171,7 @@
                 }
             }
 
+            retryUntil = 0;
             window.history.replaceState(window.history.state, '', url);
             status.textContent = results.querySelector('[data-browse-result-count]')?.textContent.trim() ?? '';
             status.classList.add('sr-only');
@@ -160,7 +187,9 @@
         cancel();
         const length = Array.from(input.value.trim()).length;
         if (!event.isComposing && length !== 1) {
-            timer = window.setTimeout(refresh, 400);
+            const remaining = retryUntil - Date.now();
+            if (remaining > 0) showCooldown();
+            timer = window.setTimeout(refresh, Math.max(400, remaining));
         }
     };
 
@@ -173,5 +202,12 @@
             schedule({ isComposing: false });
         }
     });
-    form.addEventListener('submit', cancel);
+    form.addEventListener('submit', (event) => {
+        cancel();
+        if (Date.now() < retryUntil) {
+            event.preventDefault();
+            showCooldown();
+            timer = window.setTimeout(refresh, Math.max(400, retryUntil - Date.now()));
+        }
+    });
 })();
