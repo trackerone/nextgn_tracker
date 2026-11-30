@@ -8,11 +8,12 @@ import test from 'node:test';
 
 const css = readFileSync(new URL('../../public/css/nextgn-release.css', import.meta.url), 'utf8');
 const blade = readFileSync(new URL('../../resources/views/torrents/show.blade.php', import.meta.url), 'utf8');
-const nfo = ('  ███   ' + 'X'.repeat(100) + '\n').repeat(160) + 'END OF NFO';
+const nfo = '\n\n' + ' '.repeat(43) + ('  ███   ' + 'X'.repeat(100) + '\n').repeat(160) + 'END OF NFO  \n';
 
 test('film hero precedes the facts and long NFO expands without vertical clipping in Chromium', () => {
     assert.ok(blade.includes('<section class="nextgn-film-panel nextgn-film-body"'));
     assert.ok(blade.indexOf('<section class="nextgn-film-panel nextgn-film-body"') < blade.indexOf('aria-label="Torrent facts"'));
+    assert.ok(blade.includes('<span>{{ $nfoText }}</span></pre>'));
     const fixture = '<!doctype html><style>*{box-sizing:border-box}body{margin:0;font:14px Arial}img{display:block}h2,p{margin:0}' + css +
         '</style><main class="nextgn-release-page"><div class="nextgn-release-card">' +
         '<section class="nextgn-film-panel nextgn-film-body"><div class="nextgn-film-grid nextgn-film-grid-with-trailer">' +
@@ -20,9 +21,9 @@ test('film hero precedes the facts and long NFO expands without vertical clippin
         '<img class="nextgn-release-poster" width="144" height="216" alt=""><div style="min-width:0"><h2>Film title</h2><p>Film synopsis.</p></div></div><p>Cast</p></div>' +
         '<div style="min-width:0"><div class="nextgn-release-trailer">Play trailer</div></div></div></section>' +
         '<section id="facts">Torrent facts</section><details class="nextgn-release-document" id="release-nfo">' +
-        '<summary>NFO</summary><pre class="nextgn-nfo-text">' + nfo + '</pre></details></div></main>';
+        '<summary>NFO</summary><pre class="nextgn-nfo-text"><span>' + nfo + '</span></pre></details></div></main>';
     const html = '<!doctype html><output id="result">pending</output><script>' +
-        'const fixture = ' + JSON.stringify(fixture) + ';' +
+        'const fixture = ' + JSON.stringify(fixture) + ';const originalNfo = ' + JSON.stringify(nfo) + ';' +
         '(' + (async function () {
             let checks = 0;
             try {
@@ -48,7 +49,7 @@ test('film hero precedes the facts and long NFO expands without vertical clippin
                     panel.open = true;
                     if (pre.clientHeight < 1500 || pre.scrollHeight > pre.clientHeight + 1) fail('NFO clipped vertically');
                     if (view.getComputedStyle(pre).whiteSpace !== 'pre') fail('NFO whitespace changed');
-                    if (!pre.textContent.endsWith('END OF NFO')) fail('missing last line');
+                    if (pre.textContent !== originalNfo) fail('NFO content or edge whitespace changed');
                     if (doc.documentElement.scrollWidth > width + 1) fail('page overflow');
                     iframe.remove();
                     checks++;

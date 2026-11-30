@@ -19,9 +19,7 @@ final class NfoStorageService
             return null;
         }
 
-        $trimmed = trim($contents);
-
-        if ($trimmed === '') {
+        if (trim($contents) === '') {
             return null;
         }
 
@@ -29,7 +27,7 @@ final class NfoStorageService
         $disk = (string) config('upload.nfo.disk', 'nfo');
         $path = $this->pathGenerator->generate($directory, 'nfo');
 
-        $stored = Storage::disk($disk)->put($path, $trimmed);
+        $stored = Storage::disk($disk)->put($path, $contents);
 
         if ($stored === false) {
             throw new RuntimeException('Unable to persist NFO payload.');

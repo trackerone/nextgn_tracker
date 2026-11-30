@@ -61,6 +61,8 @@ final class LocalFunctionTestRegressionTest extends TestCase
     {
         Storage::fake('torrents');
         Storage::fake('nfo');
+        $original = "\r\n\r\n".str_repeat(' ', 43).str_replace("\n", "\r\n", $this->legacyNfo())."\r\n   <3  \r\n";
+        $expected = "\n\n".str_repeat(' ', 43).str_repeat('█', 12).substr($this->legacyNfo(), 12)."\n   <3  \n";
         $response = $this->actingAs(User::factory()->create(['role' => User::ROLE_UPLOADER]))->post(route('torrents.store'), [
             'name' => 'Example Collection',
             'type' => 'movie',
@@ -70,12 +72,14 @@ final class LocalFunctionTestRegressionTest extends TestCase
             'audio_language' => null,
             'subtitles' => null,
             'torrent_file' => $this->torrentFile(),
-            'nfo_file' => UploadedFile::fake()->createWithContent('test.nfo', $this->legacyNfo())->mimeType('text/plain'),
+            'nfo_file' => UploadedFile::fake()->createWithContent('test.nfo', $original)->mimeType('text/plain'),
         ]);
 
         $response->assertRedirect();
         $torrent = Torrent::query()->firstOrFail();
         $metadata = TorrentMetadataView::forTorrent($torrent, includeCodecs: true);
+        $this->assertSame($expected, $metadata['nfo']);
+        $this->assertSame($expected, Storage::disk('nfo')->get((string) $torrent->nfo_storage_path));
         $this->assertSame(3, $torrent->file_count);
         $this->assertSame(3005, $torrent->size_bytes);
         $this->assertSame('en', $metadata['audio_language']);
@@ -88,7 +92,8 @@ final class LocalFunctionTestRegressionTest extends TestCase
         $this->assertTrue(mb_check_encoding(json_encode($metadata, JSON_THROW_ON_ERROR), 'UTF-8'));
 
         $this->get(route('torrents.show', $torrent->slug))
-            ->assertOk()->assertSee('Torrent pending')->assertDontSee('Approved torrent');
+            ->assertOk()->assertSee('Torrent pending')->assertDontSee('Approved torrent')
+            ->assertSee('<span>'.e($expected).'</span>', false);
         $stored = Storage::disk('torrents')->get($torrent->torrentStoragePath());
         $hash = $torrent->info_hash;
         $torrent->forceFill(['file_count' => 6, 'files_count' => 6, 'size_bytes' => 3605])->save();
