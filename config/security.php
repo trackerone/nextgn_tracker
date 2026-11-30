@@ -119,6 +119,7 @@ return [
         'admin' => '30,1',
         'search' => '30,1',
         'torrent_browse' => '60,1',
+        'torrent_browse_web' => env('SECURITY_RATE_LIMIT_TORRENT_BROWSE_WEB', '180,1'),
         'torrent_details' => '90,1',
         'torrent_download' => '45,1',
         'moderation' => '60,1',
