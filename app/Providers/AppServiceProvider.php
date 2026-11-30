@@ -281,6 +281,16 @@ class AppServiceProvider extends ServiceProvider
 
     private function registerTorrentRateLimiters(): void
     {
+        // Live Browse requests need their own allowance, independent of API and
+        // generic web throttles. The 400 ms debounce permits up to 150/minute.
+        RateLimiter::for('torrent-browse-web', function (Request $request): Limit {
+            return $this->limitFromConfig(
+                (string) config('security.rate_limits.torrent_browse_web', '180,1'),
+                $request,
+                'torrent-browse-web'
+            );
+        });
+
         RateLimiter::for('torrent-browse', function (Request $request): Limit {
             return $this->limitFromConfig(
                 (string) config('security.rate_limits.torrent_browse', '60,1'),
