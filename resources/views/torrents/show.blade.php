@@ -207,7 +207,7 @@
             @if (($nfoText ?? '') !== '')
                 <details id="release-nfo" class="nextgn-release-document">
                     <summary class="nextgn-release-summary">NFO</summary>
-                    <pre class="nextgn-nfo-text" tabindex="0" aria-label="Release NFO">{{ $nfoText }}</pre>
+                    <pre class="nextgn-nfo-text" tabindex="0" aria-label="Release NFO"><span>{{ $nfoText }}</span></pre>
                 </details>
             @endif
             @if (($releaseAdvice['upgrade_available'] ?? false) === true)
