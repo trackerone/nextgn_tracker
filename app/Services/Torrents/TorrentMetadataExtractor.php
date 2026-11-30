@@ -148,9 +148,8 @@ final class TorrentMetadataExtractor
         $rawNfo = UploadTextEncoding::toUtf8($rawNfo);
         $normalized = preg_replace("/\r\n?/", "\n", $rawNfo) ?? $rawNfo;
         $normalized = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $normalized) ?? $normalized;
-        $normalized = trim($normalized);
-
-        return $normalized === '' ? null : $normalized;
+        // Whitespace is part of the NFO artwork, not formatting to discard.
+        return trim($normalized) === '' ? null : $normalized;
     }
 
     private function extractVideoCodec(?string $text): ?string
