@@ -53,7 +53,7 @@ final readonly class CanonicalTorrentMetadata
             imdbUrl: self::imdbUrl($imdbId),
             tmdbId: $tmdbId,
             tmdbUrl: self::tmdbUrl($tmdbId),
-            nfo: self::normalizeString($attributes['nfo'] ?? null),
+            nfo: self::preserveNfo($attributes['nfo'] ?? null),
             rawName: self::normalizeString($attributes['raw_name'] ?? null),
             parsedName: self::normalizeString($attributes['parsed_name'] ?? null),
             rawPayload: is_array($attributes['raw_payload'] ?? null) ? $attributes['raw_payload'] : null,
@@ -112,6 +112,11 @@ final readonly class CanonicalTorrentMetadata
             'parsed_name' => $this->parsedName,
             'raw_payload' => $this->rawPayload,
         ];
+    }
+
+    private static function preserveNfo(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? $value : null;
     }
 
     private static function normalizeString(mixed $value): ?string
