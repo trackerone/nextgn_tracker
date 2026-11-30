@@ -16,6 +16,9 @@ function startBrowse(compact = false, initialSubtitles = null) {
     let subtitleLanguage = '';
     const replaced = [];
     let nextTimer = 1;
+    let now = 100000;
+    const responses = [];
+    class TestDate extends Date { static now() { return now; } }
     const input = {
         value: '',
         addEventListener(type, handler) { inputEvents[type] = handler; },
@@ -41,9 +44,9 @@ function startBrowse(compact = false, initialSubtitles = null) {
         },
         clearTimeout(id) { timers.delete(id); },
         setTimeout(handler, delay) {
-            assert.equal(delay, 400);
+            assert.ok(delay >= 400);
             const id = nextTimer++;
-            timers.set(id, handler);
+            timers.set(id, { handler, due: now + delay });
             return id;
         },
         history: {
@@ -124,11 +127,11 @@ function startBrowse(compact = false, initialSubtitles = null) {
     }
     const fetch = async (url, options) => {
         fetches.push({ url: url.toString(), signal: options.signal, accept: options.headers.Accept });
-        return { ok: true, redirected: false, text: async () => 'updated server results and RSS link' };
+        return responses.shift() ?? { ok: true, redirected: false, text: async () => 'updated server results and RSS link' };
     };
     runInNewContext(source, {
         document, window, FormData: TestFormData, DOMParser: TestDomParser,
-        fetch, AbortController, URL, Event: class {},
+        fetch, AbortController, URL, Event: class {}, Date: TestDate,
     }, { filename: 'nextgn-browse-search.js' });
     return {
         filterPanel, media, mediaEvents,
@@ -147,10 +150,13 @@ function startBrowse(compact = false, initialSubtitles = null) {
         status,
         window,
         setSubtitleLanguage(value) { subtitleLanguage = value; },
-        async flush() {
-            const active = [...timers.values()];
-            timers.clear();
-            for (const handler of active) handler();
+        responses,
+        advance(ms) { now += ms; },
+        async flush(ms = 400) {
+            now += ms;
+            for (const [id, { handler, due }] of [...timers]) {
+                if (due <= now) { timers.delete(id); handler(); }
+            }
             await new Promise(resolve => setImmediate(resolve));
         },
     };
@@ -261,4 +267,34 @@ test('subtitle multiselect preserves aliases and custom values, updates RSS and 
     await browser.flush();
     assert.equal(new URL(browser.fetches.at(-1).url).searchParams.has('subtitle_language'), false);
     assert.equal(browser.subtitleSummary.textContent, 'All subtitle languages');
+});
+
+test('429 preserves previous results and waits for Retry-After before applying the latest search', async () => {
+    const browser = startBrowse();
+    browser.input.value = 'first';
+    browser.inputEvents.input({ isComposing: false });
+    await browser.flush();
+    assert.equal(browser.replaced.length, 2);
+
+    browser.responses.push({ status: 429, ok: false, headers: { get: () => '5' } });
+    browser.input.value = 'second';
+    browser.inputEvents.input({ isComposing: false });
+    await browser.flush();
+    assert.equal(browser.status.visible, true);
+    assert.match(browser.status.textContent, /5 seconds/);
+    assert.equal(browser.replaced.length, 2);
+    assert.match(browser.window.location.search, /q=first/);
+
+    browser.input.value = 'latest';
+    browser.inputEvents.input({ isComposing: false });
+    let prevented = false;
+    browser.formEvents.submit({ preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
+    await browser.flush(4999);
+    assert.equal(browser.fetches.length, 2);
+    await browser.flush(1);
+    assert.equal(browser.fetches.length, 3);
+    assert.equal(new URL(browser.fetches[2].url).searchParams.get('q'), 'latest');
+    assert.equal(browser.replaced.length, 4);
+    assert.equal(browser.status.visible, false);
 });

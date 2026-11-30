@@ -107,6 +107,39 @@ final class TorrentOperationalHardeningTest extends TestCase
         ]);
     }
 
+    public function test_web_browse_has_a_separate_configurable_rate_limit_and_recovers_after_expiry(): void
+    {
+        config()->set('security.rate_limits.torrent_browse_web', '4,1');
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $torrent = Torrent::factory()->create();
+
+        $this->actingAs($user);
+        for ($i = 0; $i < 4; $i++) {
+            $this->get(route('torrents.index', ['q' => 'test '.$i]))->assertOk();
+        }
+
+        $this->get(route('torrents.index'))
+            ->assertTooManyRequests()
+            ->assertHeader('Retry-After');
+        $this->get(route('torrents.show', $torrent))->assertOk();
+        $this->getJson(route('api.torrents.index'))->assertOk();
+
+        $this->actingAs($other)->get(route('torrents.index'))->assertOk();
+
+        $this->travel(61)->seconds();
+        $this->actingAs($user)->get(route('torrents.index'))->assertOk();
+    }
+
+    public function test_normal_live_browse_usage_does_not_hit_the_old_search_limit(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        for ($i = 0; $i < 35; $i++) {
+            $this->get(route('torrents.index', ['q' => 'test '.$i]))->assertOk();
+        }
+    }
+
     public function test_api_torrent_download_endpoint_is_rate_limited(): void
     {
         Storage::fake('torrents');

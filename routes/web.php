@@ -65,8 +65,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 $adminThrottle = sprintf('throttle:%s', config('security.rate_limits.admin', '30,1'));
-$searchThrottle = sprintf('throttle:%s', config('security.rate_limits.search', '30,1'));
-$torrentBrowseThrottle = sprintf('throttle:%s', config('security.rate_limits.torrent_browse', '60,1'));
 $torrentDetailsThrottle = sprintf('throttle:%s', config('security.rate_limits.torrent_details', '90,1'));
 $torrentDownloadThrottle = sprintf('throttle:%s', config('security.rate_limits.torrent_download', '45,1'));
 $moderationThrottle = sprintf(
@@ -340,9 +338,9 @@ Route::middleware(['auth', 'permission:messages.access'])->group(function (): vo
 | TORRENTS
 |--------------------------------------------------------------------------
 */
-Route::middleware('auth')->group(function () use ($searchThrottle, $torrentBrowseThrottle, $torrentDetailsThrottle, $torrentDownloadThrottle): void {
+Route::middleware('auth')->group(function () use ($torrentDetailsThrottle, $torrentDownloadThrottle): void {
     Route::get('/torrents', [TorrentController::class, 'index'])
-        ->middleware(['permission:torrent.browse', $searchThrottle, $torrentBrowseThrottle])
+        ->middleware(['permission:torrent.browse', 'throttle:torrent-browse-web'])
         ->name('torrents.index');
 
     Route::get('/torrents/upload', [TorrentUploadController::class, 'create'])->middleware('permission:torrent.upload')->name('torrents.upload');
