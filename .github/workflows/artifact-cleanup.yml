@@ -1,0 +1,47 @@
+name: Artifact cleanup (7 days)
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/artifact-cleanup.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+
+permissions:
+  actions: write
+
+concurrency:
+  group: artifact-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Delete only Actions artifacts older than seven days
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d '7 days ago' '+%Y-%m-%dT%H:%M:%SZ')
+          # Collect all IDs before deleting, so pagination cannot skip files.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" |
+            jq -s --arg cutoff "$cutoff" '[.[].artifacts[] | select(.created_at < $cutoff) | {id, size_in_bytes}] | unique_by(.id)' > "$RUNNER_TEMP/old-artifacts.json"
+          echo "Cutoff: $cutoff"
+          jq -r '"Eligible: \(length) artifacts; \(map(.size_in_bytes) | add // 0) bytes"' "$RUNNER_TEMP/old-artifacts.json"
+          deleted=0
+          failed=0
+          while IFS= read -r id; do
+            if gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; then
+              echo "Deleted artifact $id"
+              deleted=$((deleted + 1))
+            else
+              echo "::warning::Could not delete artifact $id"
+              failed=$((failed + 1))
+            fi
+          done < <(jq -r '.[].id' "$RUNNER_TEMP/old-artifacts.json")
+          echo "Deleted: $deleted; failed: $failed"
+          test "$failed" -eq 0
