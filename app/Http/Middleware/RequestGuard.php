@@ -113,6 +113,14 @@ final class RequestGuard
             }
 
             if (is_string($value)) {
+                // Passwords are opaque. Even a sanitized verification fallback
+                // would make multiple different strings valid for one hash.
+                if (in_array($currentKey, ['password', 'password_confirmation', 'current_password'], true)) {
+                    $sanitized[$key] = $value;
+
+                    continue;
+                }
+
                 if ($this->shouldPreserveTrackerBinaryField($currentPath, $preserveTrackerBinaryFields)) {
                     $sanitized[$key] = $value;
 
