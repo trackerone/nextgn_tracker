@@ -16,10 +16,16 @@ require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
+set_exception_handler(static function (Throwable $error): never {
+    fprintf(STDERR, "Benchmark failed: %s (%s) at %s:%d\n", $error::class, $error->getCode(), basename($error->getFile()), $error->getLine());
+    exit(1);
+});
+
 function verifyBenchmark(bool $ok, string $message): void
 {
     if (! $ok) {
-        throw new RuntimeException($message);
+        fwrite(STDERR, $message.PHP_EOL);
+        exit(1);
     }
 }
 

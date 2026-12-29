@@ -76,4 +76,8 @@ jobs:
         run: docker exec "${{ job.services.mysql.id }}" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "SET GLOBAL max_connections=320"'
 
       - name: Measure concurrent Laravel announces
-        run: php tests/Benchmarks/ConcurrentAnnounces.php
+        shell: bash
+        run: |
+          set -eo pipefail
+          php tests/Benchmarks/ConcurrentAnnounces.php | tee "$RUNNER_TEMP/announce-results"
+          grep -Fxq 'VERIFIED identities, credits and refreshed swarm counts' "$RUNNER_TEMP/announce-results"

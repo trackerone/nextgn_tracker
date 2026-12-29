@@ -23,34 +23,14 @@ final class UserRatioStatsRecorder
 
         $now = now();
 
-        $userStat = UserStat::query()
-            ->lockForUpdate()
-            ->firstOrCreate(
-                ['user_id' => $user->getKey()],
-                [
-                    'uploaded_bytes' => 0,
-                    'downloaded_bytes' => 0,
-                    'seed_time_seconds' => 0,
-                    'leech_time_seconds' => 0,
-                    'completed_torrents_count' => 0,
-                ],
-            );
-
-        $torrentUserStat = TorrentUserStat::query()
-            ->lockForUpdate()
-            ->firstOrCreate(
-                [
-                    'user_id' => $user->getKey(),
-                    'torrent_id' => $torrent->getKey(),
-                ],
-                [
-                    'uploaded_bytes' => 0,
-                    'downloaded_bytes' => 0,
-                    'seed_time_seconds' => 0,
-                    'leech_time_seconds' => 0,
-                    'times_completed' => 0,
-                ],
-            );
+        // Materialize each unique key before taking a row lock. Locking a
+        // missing key first can deadlock concurrent inserts in the same gap.
+        $userKey = ['user_id' => $user->getKey()];
+        $torrentKey = $userKey + ['torrent_id' => $torrent->getKey()];
+        UserStat::query()->upsert([$userKey], ['user_id'], ['user_id']);
+        $userStat = UserStat::query()->where($userKey)->lockForUpdate()->firstOrFail();
+        TorrentUserStat::query()->upsert([$torrentKey], ['user_id', 'torrent_id'], ['user_id']);
+        $torrentUserStat = TorrentUserStat::query()->where($torrentKey)->lockForUpdate()->firstOrFail();
 
         $torrentUserStat->uploaded_bytes += $credited['uploaded'];
         $torrentUserStat->downloaded_bytes += $credited['downloaded'];
