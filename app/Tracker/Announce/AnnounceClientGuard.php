@@ -24,12 +24,9 @@ final class AnnounceClientGuard
             eventType: 'tracker.client_banned',
             severity: 'high',
             message: 'Banned client attempted announce',
-            context: [
-                'user_agent' => $userAgent,
-                'path' => $request->path(),
-            ],
+            context: [],
         );
 
-        return AnnounceResult::failure('Client is banned.');
+        return AnnounceResult::failure(__('tracker.banned_client'));
     }
 }

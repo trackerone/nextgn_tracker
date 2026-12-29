@@ -21,7 +21,7 @@ final class TorrentAccessResolver
     {
         $infoHash = $this->decoder->decode($infoHashRaw);
         if ($infoHash === null) {
-            return AnnounceResult::failure('info_hash must be exactly 20 bytes.');
+            return AnnounceResult::failure(__('tracker.hash_length'));
         }
 
         $infoHashHex = bin2hex($infoHash);
@@ -30,7 +30,7 @@ final class TorrentAccessResolver
             ?? $this->torrents->findByInfoHash(strtoupper($infoHashHex));
 
         if (! $torrent instanceof Torrent) {
-            return AnnounceResult::failure('Invalid info_hash.');
+            return AnnounceResult::failure(__('tracker.invalid_hash'));
         }
 
         if ($torrent->isBanned() && ! $this->isStaff($user)) {
@@ -43,11 +43,11 @@ final class TorrentAccessResolver
                 context: ['torrent_id' => $torrent->getKey()],
             );
 
-            return AnnounceResult::failure('Torrent is banned.');
+            return AnnounceResult::failure(__('tracker.banned_torrent'));
         }
 
         if (! $torrent->isApproved() && ! $this->isStaff($user)) {
-            return AnnounceResult::failure('Torrent is not approved yet.');
+            return AnnounceResult::failure(__('tracker.unapproved'));
         }
 
         return $torrent;

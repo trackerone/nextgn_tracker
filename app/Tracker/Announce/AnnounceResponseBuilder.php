@@ -25,8 +25,8 @@ final class AnnounceResponseBuilder
         }
 
         $ipv6 = str_contains($requesterIp, ':');
-        $query = Peer::query()
-            ->where('torrent_id', $torrent->getKey())
+        $swarm = Peer::query()->where('torrent_id', $torrent->getKey());
+        $query = (clone $swarm)
             ->where('peer_id', '!=', $excludingPeerId)
             ->where('last_announce_at', '>', now()->subMinutes(max(1, $this->settings->ghostTimeout())))
             ->where('ip', $ipv6 ? 'like' : 'not like', '%:%')
@@ -39,7 +39,21 @@ final class AnnounceResponseBuilder
         $payload = $this->successWithoutPeers($torrent, $compact)->payload;
         $buffer = '';
         $peers = [];
-        foreach ($query->inRandomOrder()->limit($numwant)->get(['ip', 'port']) as $peer) {
+        // Seek from a random position in the torrent index, then wrap once.
+        $bounds = $swarm->toBase()->selectRaw('MIN(id) AS lo, MAX(id) AS hi')->first();
+        if ($bounds === null || $bounds->lo === null) {
+            return AnnounceResult::success($payload);
+        }
+
+        $pivot = random_int((int) $bounds->lo, (int) $bounds->hi);
+        $query->orderBy('id');
+        $selected = (clone $query)->where('id', '>=', $pivot)->limit($numwant)->get(['ip', 'port']);
+        $remaining = $numwant - $selected->count();
+        if ($remaining > 0 && $pivot > (int) $bounds->lo) {
+            $selected = $selected->concat($query->where('id', '<', $pivot)->limit($remaining)->get(['ip', 'port']));
+        }
+
+        foreach ($selected->shuffle() as $peer) {
             $address = inet_pton((string) $peer->ip);
             if ($address === false || strlen($address) !== ($ipv6 ? 16 : 4)) {
                 continue;

@@ -57,7 +57,8 @@ final class PeerEventProcessor
             }
         }
 
-        $process = function () use ($request, $user, $torrent, $data, $peerId): array {
+        $ip = (string) ($data->ip ?? $request->ip() ?? '0.0.0.0');
+        $process = function () use ($request, $user, $torrent, $data, $peerId, $ip): array {
             // Serialize initial announces on a row that exists even before the peer does.
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail(['id']);
             $oldPeer = Peer::query()
@@ -70,7 +71,7 @@ final class PeerEventProcessor
             $integrity = $this->creditPolicy->evaluate($oldPeer, $data, $torrent);
             $this->hnr->record($user, $torrent, $data, $integrity, $oldPeer);
 
-            if ($data->event === null && $this->shouldShortCircuitDuplicateAnnounce($request, $data, $oldPeer)) {
+            if ($data->event === null && $this->shouldShortCircuitDuplicateAnnounce($ip, $data, $oldPeer)) {
                 $this->securityLogger->log(
                     request: $request,
                     user: $user,
@@ -90,7 +91,7 @@ final class PeerEventProcessor
                 $previous = clone $oldPeer;
             }
 
-            $this->persistPeerState($request, $user, $torrent, $data, $peerId, $oldPeer);
+            $this->persistPeerState($ip, $user, $torrent, $data, $peerId, $oldPeer);
 
             if ($this->persistUserTorrentState($user, $torrent, $data)) {
                 $torrent->increment('completed');
@@ -142,7 +143,7 @@ final class PeerEventProcessor
             $result['torrent'],
             $peerId,
             $data->event === 'stopped' ? 0 : $data->numwant,
-            (string) ($data->ip ?? $request->ip() ?? '0.0.0.0'),
+            $ip,
             $data->left === 0,
             $data->compact,
         );
@@ -166,11 +167,9 @@ final class PeerEventProcessor
         $torrent->save();
     }
 
-    private function persistPeerState(Request $request, User $user, Torrent $torrent, AnnounceRequestData $data, string $peerId, ?Peer $existingPeer): void
+    private function persistPeerState(string $ip, User $user, Torrent $torrent, AnnounceRequestData $data, string $peerId, ?Peer $existingPeer): void
     {
         $now = now();
-        $ip = (string) ($data->ip ?? $request->ip() ?? '0.0.0.0');
-
         if ($data->event === 'stopped') {
             Peer::query()
                 ->where('torrent_id', $torrent->getKey())
@@ -217,14 +216,12 @@ final class PeerEventProcessor
         return $data->event === 'completed' && $userTorrent->wasChanged('completed_at');
     }
 
-    private function shouldShortCircuitDuplicateAnnounce(Request $request, AnnounceRequestData $data, ?Peer $peer): bool
+    private function shouldShortCircuitDuplicateAnnounce(string $ip, AnnounceRequestData $data, ?Peer $peer): bool
     {
         $minimum = max(0, (int) config('tracker.announce_min_interval_seconds'));
         if ($peer?->last_announce_at === null || $peer->last_announce_at->getTimestamp() + $minimum <= now()->getTimestamp()) {
             return false;
         }
-
-        $ip = (string) ($data->ip ?? $request->ip() ?? '0.0.0.0');
 
         return (int) $peer->port === $data->port
             && (int) $peer->uploaded === $data->uploaded

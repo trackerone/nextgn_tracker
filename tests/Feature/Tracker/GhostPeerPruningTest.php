@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Contracts\TorrentRepositoryInterface;
 use App\Models\Peer;
 use App\Models\Torrent;
+use App\Services\Settings\SiteSettingsRepository;
+use App\Services\Settings\TrackerRuntimeSettings;
 use App\Tracker\Announce\AnnounceResponseBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -176,4 +178,20 @@ it('registers ghost peer cleanup on a ten minute schedule', function (): void {
     expect(Artisan::output())
         ->toContain('*/10 * * * *')
         ->toContain('tracker:prune-ghost-peers');
+});
+
+it('uses the sysop timeout for both swarm counts and peer lists', function (): void {
+    config()->set('tracker.ghost_peer_timeout_minutes', 45);
+    app(SiteSettingsRepository::class)->set(TrackerRuntimeSettings::GHOST_TIMEOUT, 10, 'int');
+    $torrent = Torrent::factory()->create();
+    Peer::factory()->for($torrent)->create([
+        'last_announce_at' => now()->subMinutes(15),
+        'is_seeder' => true,
+        'ip' => '192.0.2.1',
+    ]);
+    app(TorrentRepositoryInterface::class)->refreshPeerStats($torrent);
+    $response = app(AnnounceResponseBuilder::class)->successWithPeers($torrent, str_repeat('x', 20), 50, '192.0.2.2', false);
+
+    expect($response->payload['complete'])->toBe(0)
+        ->and($response->payload['peers'])->toBe('');
 });
