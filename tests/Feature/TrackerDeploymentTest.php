@@ -24,7 +24,7 @@ final class TrackerDeploymentTest extends TestCase
 
     public function test_only_configured_client_products_are_blocked(): void
     {
-        config(['tracker.banned_clients' => ['DisabledProduct']]);
+        config(['tracker_clients.banned_clients' => ['~^DisabledProduct(?:/|$)~i']]);
         $url = $this->announceUrl(Torrent::factory()->create(), 'started');
         $this->withHeader('User-Agent', 'DisabledProduct/2.0')->get($url)->assertSee('failure reason', false);
         $this->withHeader('User-Agent', 'BannedClient/1.0')->get($url)->assertDontSee('failure reason', false);
