@@ -1,0 +1,83 @@
+name: Tracker concurrency
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/Benchmarks/ConcurrentAnnounces.php'
+      - '.github/workflows/tracker-concurrency.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tracker-concurrency-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: nextgn_benchmark
+          MYSQL_USER: nextgn
+          MYSQL_PASSWORD: nextgn_test_password
+          MYSQL_ROOT_PASSWORD: nextgn_root_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --user=nextgn --password=nextgn_test_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      APP_ENV: testing
+      BCRYPT_ROUNDS: 4
+      NEXTGN_BENCHMARK: '1'
+      APP_DEBUG: 'false'
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: nextgn_benchmark
+      DB_USERNAME: nextgn
+      DB_PASSWORD: nextgn_test_password
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      MAIL_MAILER: array
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: ctype, curl, dom, fileinfo, filter, gd, iconv, json, mbstring, openssl, pdo, session, tokenizer, xml, intl, pcntl, bcmath, pdo_mysql
+          ini-values: memory_limit=1G
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment (MySQL 8.4)
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      - name: Migrate MySQL schema
+        run: php artisan migrate:fresh --force
+
+      - name: Allow 250 simultaneous sessions in the disposable service
+        run: docker exec "${{ job.services.mysql.id }}" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "SET GLOBAL max_connections=320"'
+
+      - name: Measure concurrent Laravel announces
+        shell: bash
+        run: |
+          set -eo pipefail
+          php tests/Benchmarks/ConcurrentAnnounces.php | tee "$RUNNER_TEMP/announce-results"
+          grep -Fxq 'VERIFIED identities, credits and refreshed swarm counts' "$RUNNER_TEMP/announce-results"

@@ -95,13 +95,14 @@ final class PeerEventProcessor
 
             $this->persistPeerState($ip, $user, $torrent, $data, $peerId, $oldPeer);
 
+            // Acquire any required torrent lock before child inserts take shared FK locks.
+            $counted = $this->updateCounts($torrent, $previous, $data);
+
             if ($this->persistUserTorrentState($user, $torrent, $data)) {
                 $torrent->increment('completed');
             }
 
             $this->ratioStatsRecorder->record($user, $torrent, $integrity);
-
-            $counted = $this->updateCounts($torrent, $previous, $data);
 
             return [
                 'torrent' => $counted,
