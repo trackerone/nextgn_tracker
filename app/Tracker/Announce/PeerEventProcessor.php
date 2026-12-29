@@ -112,8 +112,10 @@ final class PeerEventProcessor
         try {
             $result = DB::transaction($process, 3);
         } catch (UniqueConstraintViolationException $exception) {
-            if (! str_contains($exception->getMessage(), 'peers_torrent_id_user_id_peer_id_unique')
-                && ! str_contains($exception->getMessage(), 'peers.torrent_id, peers.user_id, peers.peer_id')) {
+            $identityConflict = str_contains($exception->getMessage(), 'peers_torrent_id_user_id_peer_id_unique')
+                || str_contains($exception->getMessage(), 'peers.torrent_id, peers.user_id, peers.peer_id');
+
+            if (! $identityConflict) {
                 throw $exception;
             }
 
