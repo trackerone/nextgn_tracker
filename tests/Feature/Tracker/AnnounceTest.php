@@ -1288,7 +1288,7 @@ class AnnounceTest extends TestCase
         $user = User::factory()->create();
         [$torrent, $infoHashHex] = $this->createTorrentWithInfoHashHex('torrent-banned-client');
 
-        $response = $this->withHeader('User-Agent', 'BannedClient/1.0')
+        $response = $this->withHeader('User-Agent', 'FakeClient/1.0')
             ->get(sprintf(
                 '/announce/%s?%s',
                 $user->ensurePasskey(),

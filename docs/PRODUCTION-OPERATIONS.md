@@ -79,7 +79,7 @@ php artisan schedule:run
 - The web process must not use PHP's built-in development server in production.
 - FrankenPHP worker mode is intentionally not enabled in this slice; evaluate it later only after compatibility and load testing.
 - Queue workers: restart after each deploy with `php artisan queue:restart`.
-- Scheduler: run `schedule:run` every minute via cron/platform scheduler.
+- Run exactly one scheduler. In Docker, start a separate replica of the web image with the same environment and storage, set `NEXTGN_PROCESS=scheduler` and use the default entrypoint. This runs `php artisan schedule:work`. Keep the web service on `NEXTGN_PROCESS=web` (default). Restart the scheduler on deployment and check the `scheduler.tick` heartbeat. If cron already runs `schedule:run` every minute, keep cron and omit the scheduler replica.
 - Ghost peers: `tracker:prune-ghost-peers` runs every ten minutes and removes peers whose last announce is at least `TRACKER_GHOST_TIMEOUT_MINUTES` old (default `45`). Use `php artisan tracker:prune-ghost-peers --dry-run` to inspect the current cleanup set without changing data.
 
 ## Updating an existing installation

@@ -29,7 +29,7 @@ it('logs banned clients attempting to announce', function (): void {
         'left' => 1,
     ]);
 
-    $this->withHeader('User-Agent', 'BannedClient/1.0')
+    $this->withHeader('User-Agent', 'FakeClient/1.0')
         ->get('/announce/'.$user->passkey.'?'.$query)
         ->assertOk();
 

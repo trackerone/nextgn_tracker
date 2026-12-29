@@ -165,7 +165,7 @@ final class PeerEventProcessor
             $peerId,
             $data->event === 'stopped' ? 0 : $data->numwant,
             $ip,
-            $data->left === 0,
+            $data->left === 0 || $data->event === 'paused',
             $data->compact,
         );
     }
