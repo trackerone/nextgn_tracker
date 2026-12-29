@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'announce_per_minute' => (int) env('TRACKER_ANNOUNCE_PER_MINUTE', 3000),
+    'scrape_per_minute' => (int) env('TRACKER_SCRAPE_PER_MINUTE', 600),
     'announce_url' => env('TRACKER_ANNOUNCE_URL', 'https://nextgn.example/announce'),
     'additional_trackers' => [
         // 'https://backup-tracker.example/announce',
