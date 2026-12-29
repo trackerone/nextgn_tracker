@@ -58,6 +58,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('ops:monitor')->everyFiveMinutes()->withoutOverlapping(10);
     })
     ->withMiddleware(function (Middleware $middleware): void {
+        // Both protocol fields may start or end with whitespace or NUL bytes.
+        $middleware->trimStrings(except: ['info_hash', 'peer_id']);
+
         $middleware->alias([
             'role.min' => EnsureMinimumRole::class,
             'staff' => EnsureUserIsStaff::class,

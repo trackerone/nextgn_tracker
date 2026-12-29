@@ -13,6 +13,7 @@ use App\Services\Settings\TrackerRuntimeSettings;
 use App\Services\Tracker\AnnounceCreditPolicy;
 use App\Services\Tracker\AnnounceIntegrityEvaluation;
 use App\Services\Tracker\DownloadEligibilityPolicy;
+use App\Services\Tracker\SharedAnnounceBudget;
 use App\Services\Tracker\UserRatioStatsRecorder;
 use App\Services\UserTorrentService;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,6 +33,7 @@ final class PeerEventProcessor
         private readonly TwentyByteParamDecoder $decoder,
         private readonly UserRatioStatsRecorder $ratioStatsRecorder,
         private readonly AnnounceCreditPolicy $creditPolicy,
+        private readonly SharedAnnounceBudget $budget,
         private readonly HnrService $hnr,
         private readonly DownloadEligibilityPolicy $downloadEligibility,
     ) {}
@@ -63,14 +65,31 @@ final class PeerEventProcessor
         $process = function () use ($request, $user, $torrent, $data, $peerId, $ip): array {
             // Serialize initial announces on a row that exists even before the peer does.
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail(['id']);
-            $oldPeer = Peer::query()
+            $cutoff = now()->subMinutes(max(1, $this->settings->ghostTimeout()));
+            // Fetch the exact identity (even if stale) and at most four other
+            // live slots for this user. Never count or load the entire swarm.
+            $slots = Peer::query()
                 ->where('torrent_id', $torrent->getKey())
                 ->where('user_id', $user->getKey())
-                ->where('peer_id', $peerId)
+                ->where(function (Builder $query) use ($peerId, $cutoff, $data): void {
+                    $query->where('peer_id', $peerId);
+                    if ($data->event !== 'stopped') {
+                        $query->orWhere('last_announce_at', '>', $cutoff);
+                    }
+                })
+                ->orderByRaw('CASE WHEN peer_id = ? THEN 0 ELSE 1 END', [$peerId])
+                ->limit(5)
                 ->lockForUpdate()
-                ->first();
+                ->get();
+            $oldPeer = $slots->first(static fn (Peer $peer): bool => $peer->peer_id === $peerId);
+            if ($data->event !== 'stopped' && ! $oldPeer?->last_announce_at?->gt($cutoff)) {
+                if ($slots->count() - (int) ($oldPeer !== null) >= 4) {
+                    return ['peer_limit' => true];
+                }
+            }
 
             $integrity = $this->creditPolicy->evaluate($oldPeer, $data, $torrent);
+            $integrity = $this->budget->apply($user, $torrent, $integrity);
             $this->hnr->record($user, $torrent, $data, $integrity, $oldPeer);
 
             if ($data->event === null && $this->shouldShortCircuitDuplicateAnnounce($ip, $data, $oldPeer)) {
@@ -124,6 +143,10 @@ final class PeerEventProcessor
 
             // Re-read the winner and recompute credit after a full rollback.
             $result = DB::transaction($process);
+        }
+
+        if (isset($result['peer_limit'])) {
+            return AnnounceResult::failure('Too many active peers for this torrent.');
         }
 
         if (($result['short_circuit'] ?? false) === true) {

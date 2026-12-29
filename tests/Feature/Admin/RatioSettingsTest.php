@@ -6,6 +6,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Torrent;
 use App\Models\User;
+use App\Models\UserStat;
 use App\Models\UserTorrent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -23,6 +24,11 @@ class RatioSettingsTest extends TestCase
         $member = User::factory()->create();
         $torrent = Torrent::factory()->create();
 
+        UserStat::query()->create([
+            'user_id' => $member->id,
+            'uploaded_bytes' => 800,
+            'downloaded_bytes' => 1_000,
+        ]);
         UserTorrent::factory()->for($member)->for($torrent)->create([
             'uploaded' => 800,
             'downloaded' => 1_000,
