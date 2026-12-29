@@ -89,6 +89,8 @@ class Torrent extends Model
         'status' => TorrentStatus::Pending->value,
     ];
 
+    protected $hidden = ['swarm_cutoff', 'swarm_recounted_at', 'swarm_timeout'];
+
     protected $casts = [
         'size_bytes' => 'integer',
         'file_count' => 'integer',

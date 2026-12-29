@@ -23,7 +23,7 @@ class AnnounceScaleTest extends TestCase
         $small = Torrent::factory()->approved()->create();
         $owner = User::factory()->create();
         $client = User::factory()->create();
-        $scale = getenv('NEXTGN_SCALE_TEST') === '1' || getenv('GITHUB_HEAD_REF') === 'benchmark/announce-million';
+        $scale = getenv('NEXTGN_SCALE_TEST') === '1' || getenv('GITHUB_HEAD_REF') === 'benchmark/announce-incremental';
         $mysql = DB::connection()->getDriverName() === 'mysql';
         $targets = $scale && $mysql ? [1000, 10000, 100000, 1000000] : [1000];
         $digits = '(SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
@@ -42,6 +42,8 @@ class AnnounceScaleTest extends TestCase
             }
 
             $this->assertSame($target, DB::table('peers')->where('last_announce_at', '>', now()->subMinutes(45))->count());
+            // Bulk SQL fixtures bypass the tracker lifecycle. Start each size cold.
+            DB::table('torrents')->whereIn('id', [$small->id, $large->id])->update(['swarm_cutoff' => null]);
             foreach ([$small, $large] as $torrent) {
                 $expected = intdiv($target, 100) * ($torrent->is($small) ? 1 : 99);
                 $url = '/announce/'.$client->ensurePasskey().'?'.http_build_query([
@@ -56,6 +58,9 @@ class AnnounceScaleTest extends TestCase
                     $payload = app(BencodeService::class)->decode((string) $response->getContent());
                     $this->assertSame($expected + 1, $payload['complete'] + $payload['incomplete']);
                     $this->assertSame(min(50, $expected) * 6, strlen($payload['peers']));
+                    if ($i === 0 && $scale && $mysql) {
+                        fprintf(STDERR, "NEXTGN_COLD total=%d swarm=%d ms=%.2f\n", $target, $expected, $elapsed);
+                    }
                     if ($i > 0) {
                         $times[] = $elapsed;
                     }

@@ -74,9 +74,12 @@ class EloquentTorrentRepository implements TorrentRepositoryInterface
 
     public function refreshPeerStats(Torrent $torrent): void
     {
+        $timeout = max(1, $this->settings->ghostTimeout());
+        $now = now()->startOfSecond();
+        $cutoff = $now->copy()->subMinutes($timeout);
         $counts = Peer::query()
             ->where('torrent_id', $torrent->getKey())
-            ->where('last_announce_at', '>', now()->subMinutes(max(1, $this->settings->ghostTimeout())))
+            ->where('last_announce_at', '>', $cutoff)
             ->selectRaw('is_seeder, COUNT(*) AS total')
             ->groupBy('is_seeder')
             ->toBase()
@@ -87,6 +90,10 @@ class EloquentTorrentRepository implements TorrentRepositoryInterface
             $totals[$row->is_seeder ? 'seeders' : 'leechers'] = (int) $row->total;
         }
 
-        $torrent->forceFill($totals)->save();
+        $torrent->forceFill($totals + [
+            'swarm_cutoff' => $cutoff->getTimestamp(),
+            'swarm_recounted_at' => $now->getTimestamp(),
+            'swarm_timeout' => $timeout,
+        ])->save();
     }
 }

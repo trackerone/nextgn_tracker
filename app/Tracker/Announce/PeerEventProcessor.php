@@ -15,8 +15,10 @@ use App\Services\Tracker\AnnounceIntegrityEvaluation;
 use App\Services\Tracker\DownloadEligibilityPolicy;
 use App\Services\Tracker\UserRatioStatsRecorder;
 use App\Services\UserTorrentService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 final class PeerEventProcessor
@@ -99,15 +101,10 @@ final class PeerEventProcessor
 
             $this->ratioStatsRecorder->record($user, $torrent, $integrity);
 
-            $locked = Torrent::query()->whereKey($torrent->getKey())->lockForUpdate()->firstOrFail();
-            if ($data->event === 'stopped' || $data->numwant <= 0) {
-                $this->updateCachedCounts($locked, $previous, $data);
-            } else {
-                $this->torrents->refreshPeerStats($locked);
-            }
+            $counted = $this->updateCounts($torrent, $previous, $data);
 
             return [
-                'torrent' => $locked,
+                'torrent' => $counted,
                 'short_circuit' => false,
                 'integrity' => $integrity,
                 'old_peer' => $previous,
@@ -149,22 +146,73 @@ final class PeerEventProcessor
         );
     }
 
-    private function updateCachedCounts(Torrent $torrent, ?Peer $previous, AnnounceRequestData $data): void
+    private function updateCounts(Torrent $torrent, ?Peer $previous, AnnounceRequestData $data): Torrent
     {
-        $cutoff = now()->subMinutes(max(1, $this->settings->ghostTimeout()));
-        $before = $previous?->last_announce_at?->gt($cutoff) ? (bool) $previous->is_seeder : null;
+        $timeout = max(1, $this->settings->ghostTimeout());
+        $now = now()->startOfSecond();
+        $cutoff = $now->copy()->subMinutes($timeout);
+        $empty = $data->event === 'stopped' || $data->numwant <= 0;
         $after = $data->event === 'stopped' ? null : $data->left === 0;
-        if ($before === $after) {
-            return;
+        $last = $previous?->last_announce_at?->getTimestamp();
+
+        // A live peer staying in the same role needs no exclusive torrent lock.
+        if (
+            $last !== null && $last > $cutoff->getTimestamp() && $previous?->is_seeder === $after
+            && $this->canAdvance($torrent, $timeout, $now->getTimestamp())
+            && ($empty || ! $this->expiredSince($torrent, $cutoff)->exists())
+        ) {
+            return $torrent;
+        }
+
+        $locked = Torrent::query()->whereKey($torrent->getKey())->lockForUpdate()->firstOrFail();
+        $valid = $this->canAdvance($locked, $timeout, $now->getTimestamp());
+        if (! $valid && ! $empty) {
+            $this->torrents->refreshPeerStats($locked);
+
+            return $locked;
+        }
+
+        // The announcing row has already moved or been deleted. Account for it
+        // relative to the previous snapshot, separately from all other expiries.
+        $from = $valid ? (int) $locked->getAttribute('swarm_cutoff') : $cutoff->getTimestamp();
+        $before = $last !== null && $last > $from ? (bool) $previous?->is_seeder : null;
+        $expired = ['seeders' => 0, 'leechers' => 0];
+        if (! $empty) {
+            foreach ($this->expiredSince($locked, $cutoff)->selectRaw('is_seeder, COUNT(*) AS total')->groupBy('is_seeder')->toBase()->get() as $row) {
+                $expired[$row->is_seeder ? 'seeders' : 'leechers'] = (int) $row->total;
+            }
+            $locked->setAttribute('swarm_cutoff', $cutoff->getTimestamp());
+        } elseif (! $valid) {
+            $locked->setAttribute('swarm_cutoff', null);
         }
 
         foreach (['seeders' => true, 'leechers' => false] as $column => $seeder) {
             $delta = (int) ($after === $seeder) - (int) ($before === $seeder);
-            $current = (int) $torrent->getAttribute($column);
-            $torrent->setAttribute($column, max(0, $current + $delta));
+            $current = (int) $locked->getAttribute($column);
+            $locked->setAttribute($column, max(0, $current + $delta - $expired[$column]));
+        }
+        if ($locked->isDirty()) {
+            $locked->save();
         }
 
-        $torrent->save();
+        return $locked;
+    }
+
+    private function canAdvance(Torrent $torrent, int $timeout, int $now): bool
+    {
+        $snapshot = $torrent->getAttribute('swarm_cutoff');
+
+        return $snapshot !== null && (int) $snapshot <= $now - $timeout * 60
+            && (int) $torrent->getAttribute('swarm_timeout') === $timeout
+            && (int) $torrent->getAttribute('swarm_recounted_at') > $now - 900;
+    }
+
+    /** @return Builder<Peer> */
+    private function expiredSince(Torrent $torrent, Carbon $cutoff): Builder
+    {
+        return Peer::query()->where('torrent_id', $torrent->getKey())
+            ->where('last_announce_at', '>', Carbon::createFromTimestamp((int) $torrent->getAttribute('swarm_cutoff'), $cutoff->getTimezone()))
+            ->where('last_announce_at', '<=', $cutoff);
     }
 
     private function persistPeerState(string $ip, User $user, Torrent $torrent, AnnounceRequestData $data, string $peerId, ?Peer $existingPeer): void
