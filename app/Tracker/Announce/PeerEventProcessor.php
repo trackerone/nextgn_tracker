@@ -85,7 +85,11 @@ final class PeerEventProcessor
                 return ['short_circuit' => true];
             }
 
-            $previous = $oldPeer === null ? null : clone $oldPeer;
+            $previous = $oldPeer;
+            if ($oldPeer instanceof Peer) {
+                $previous = clone $oldPeer;
+            }
+
             $this->persistPeerState($request, $user, $torrent, $data, $peerId, $oldPeer);
 
             if ($this->persistUserTorrentState($user, $torrent, $data)) {
@@ -154,7 +158,8 @@ final class PeerEventProcessor
 
         foreach (['seeders' => true, 'leechers' => false] as $column => $seeder) {
             $delta = (int) ($after === $seeder) - (int) ($before === $seeder);
-            $torrent->{$column} = max(0, (int) $torrent->{$column} + $delta);
+            $current = (int) $torrent->getAttribute($column);
+            $torrent->setAttribute($column, max(0, $current + $delta));
         }
 
         $torrent->save();
