@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Contracts\TorrentRepositoryInterface;
-use App\Models\Peer;
 use App\Models\Torrent;
 use App\Models\User;
-use App\Services\Settings\TrackerRuntimeSettings;
+use App\Services\Tracker\SwarmRecount;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 
 class EloquentTorrentRepository implements TorrentRepositoryInterface
 {
-    public function __construct(private readonly TrackerRuntimeSettings $settings) {}
+    public function __construct(private readonly SwarmRecount $recount) {}
 
     public function paginateVisible(int $perPage = 50): LengthAwarePaginator
     {
@@ -74,26 +73,6 @@ class EloquentTorrentRepository implements TorrentRepositoryInterface
 
     public function refreshPeerStats(Torrent $torrent): void
     {
-        $timeout = max(1, $this->settings->ghostTimeout());
-        $now = now()->startOfSecond();
-        $cutoff = $now->copy()->subMinutes($timeout);
-        $counts = Peer::query()
-            ->where('torrent_id', $torrent->getKey())
-            ->where('last_announce_at', '>', $cutoff)
-            ->selectRaw('is_seeder, COUNT(*) AS total')
-            ->groupBy('is_seeder')
-            ->toBase()
-            ->get();
-
-        $totals = ['seeders' => 0, 'leechers' => 0];
-        foreach ($counts as $row) {
-            $totals[$row->is_seeder ? 'seeders' : 'leechers'] = (int) $row->total;
-        }
-
-        $torrent->forceFill($totals + [
-            'swarm_cutoff' => $cutoff->getTimestamp(),
-            'swarm_recounted_at' => $now->getTimestamp(),
-            'swarm_timeout' => $timeout,
-        ])->save();
+        $this->recount->refresh([$torrent]);
     }
 }

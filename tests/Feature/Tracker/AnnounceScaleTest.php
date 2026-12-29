@@ -23,7 +23,7 @@ class AnnounceScaleTest extends TestCase
         $small = Torrent::factory()->approved()->create();
         $owner = User::factory()->create();
         $client = User::factory()->create();
-        $scale = getenv('NEXTGN_SCALE_TEST') === '1' || getenv('GITHUB_HEAD_REF') === 'benchmark/announce-incremental';
+        $scale = getenv('NEXTGN_SCALE_TEST') === '1' || getenv('GITHUB_HEAD_REF') === 'benchmark/ghost-recount';
         $mysql = DB::connection()->getDriverName() === 'mysql';
         $targets = $scale && $mysql ? [1000, 10000, 100000, 1000000] : [1000];
         $digits = '(SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
@@ -86,12 +86,39 @@ class AnnounceScaleTest extends TestCase
             }
         }
 
+        $expired = $offset === 1000 ? 1000 : 10000;
+        $ids = DB::table('peers')->orderBy('id')->limit($expired)->pluck('id');
+        foreach ($ids->chunk(500) as $chunk) {
+            DB::table('peers')->whereIn('id', $chunk)->update(['last_announce_at' => now()->subHours(2)]);
+        }
         if ($offset === 1000) {
-            DB::table('peers')->update(['last_announce_at' => now()->subHours(2)]);
             Peer::factory()->for($large)->create(['last_announce_at' => now()->subHours(2)]);
-            $result = app(GhostPeerPruner::class)->prune(now()->subHour());
-            $this->assertSame(['matched' => 1001, 'deleted' => 1001, 'affected_torrents' => 2], $result);
-            $this->assertDatabaseCount('peers', 0);
+            $expired++;
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $start = hrtime(true);
+        $result = app(GhostPeerPruner::class)->prune(now()->subHour());
+        $elapsed = (hrtime(true) - $start) / 1000000;
+        DB::disableQueryLog();
+        $recounts = 0;
+        foreach (DB::getQueryLog() as $entry) {
+            $sql = strtolower(str_replace(['"', '`'], '', $entry['query']));
+            if (str_contains($sql, 'from peers ') && str_contains($sql, 'count(')) {
+                $recounts++;
+            }
+        }
+        $this->assertSame(1, $recounts);
+        $this->assertSame(['matched' => $expired, 'deleted' => $expired, 'affected_torrents' => 2], $result);
+        $this->assertDatabaseCount('peers', max(0, $offset - $expired));
+        foreach ([$small, $large] as $torrent) {
+            $torrent->refresh();
+            $this->assertSame($torrent->peers()->where('is_seeder', true)->count(), $torrent->seeders);
+            $this->assertSame($torrent->peers()->where('is_seeder', false)->count(), $torrent->leechers);
+        }
+        if ($scale && $mysql) {
+            fprintf(STDERR, "NEXTGN_PRUNE expired=%d recount_queries=%d elapsed_ms=%.2f\n", $expired, $recounts, $elapsed);
         }
     }
 }
