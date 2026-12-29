@@ -23,6 +23,19 @@ class AnnounceTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_announce_uses_connection_address_even_when_ip_is_supplied(): void
+    {
+        $user = User::factory()->create();
+        [$torrent, $hash] = $this->createTorrentWithInfoHashHex('connection-ip');
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.7']);
+        $query = http_build_query([
+            'info_hash' => $hash, 'peer_id' => $this->makePeerIdHex('address'),
+            'ip' => '2001:db8::1', 'port' => 6881, 'uploaded' => 0, 'downloaded' => 0, 'left' => 0,
+        ]);
+        $this->get('/announce/'.$user->ensurePasskey().'?'.$query)->assertOk();
+        $this->assertSame('192.0.2.7', $torrent->peers()->sole()->ip);
+    }
+
     public function test_invalid_passkey_returns_failure(): void
     {
         [$torrent, $infoHashHex] = $this->createTorrentWithInfoHashHex('torrent-invalid-passkey');
@@ -1830,6 +1843,8 @@ class AnnounceTest extends TestCase
         ], $overrides);
 
         $query = http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+
+        $this->withServerVariables(['REMOTE_ADDR' => $overrides['ip'] ?? '127.0.0.1']);
 
         return $this->get(sprintf('/announce/%s?%s', $user->ensurePasskey(), $query));
     }

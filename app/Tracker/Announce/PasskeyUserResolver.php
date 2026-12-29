@@ -16,9 +16,9 @@ final class PasskeyUserResolver
         $user = User::query()->where('passkey', $passkey)->first();
 
         if (! $user instanceof User) {
-            $this->securityLogger->logInvalidPasskey($request, $passkey);
+            $this->securityLogger->logInvalidPasskey($request);
 
-            return AnnounceResult::failure('Invalid passkey.');
+            return AnnounceResult::failure(__('tracker.invalid_passkey'));
         }
 
         if ($user->isBanned() || $user->isDisabled()) {
@@ -29,13 +29,12 @@ final class PasskeyUserResolver
                 severity: 'medium',
                 message: 'Tracker passkey rejected due to disabled or banned user state',
                 context: [
-                    'path' => $request->path(),
                     'is_banned' => $user->isBanned(),
                     'is_disabled' => $user->isDisabled(),
                 ],
             );
 
-            return AnnounceResult::failure('Invalid passkey.');
+            return AnnounceResult::failure(__('tracker.invalid_passkey'));
         }
 
         return $user;

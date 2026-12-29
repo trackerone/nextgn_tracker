@@ -8,11 +8,14 @@ use App\Contracts\TorrentRepositoryInterface;
 use App\Models\Peer;
 use App\Models\Torrent;
 use App\Models\User;
+use App\Services\Settings\TrackerRuntimeSettings;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 
 class EloquentTorrentRepository implements TorrentRepositoryInterface
 {
+    public function __construct(private readonly TrackerRuntimeSettings $settings) {}
+
     public function paginateVisible(int $perPage = 50): LengthAwarePaginator
     {
         return Torrent::query()
@@ -71,23 +74,19 @@ class EloquentTorrentRepository implements TorrentRepositoryInterface
 
     public function refreshPeerStats(Torrent $torrent): void
     {
-        $activeSince = now()->subMinutes(max(1, (int) config('tracker.ghost_peer_timeout_minutes')));
-
-        $seeders = Peer::query()
+        $counts = Peer::query()
             ->where('torrent_id', $torrent->getKey())
-            ->where('is_seeder', true)
-            ->where('last_announce_at', '>', $activeSince)
-            ->count();
+            ->where('last_announce_at', '>', now()->subMinutes(max(1, $this->settings->ghostTimeout())))
+            ->selectRaw('is_seeder, COUNT(*) AS total')
+            ->groupBy('is_seeder')
+            ->toBase()
+            ->get();
 
-        $leechers = Peer::query()
-            ->where('torrent_id', $torrent->getKey())
-            ->where('is_seeder', false)
-            ->where('last_announce_at', '>', $activeSince)
-            ->count();
+        $totals = ['seeders' => 0, 'leechers' => 0];
+        foreach ($counts as $row) {
+            $totals[$row->is_seeder ? 'seeders' : 'leechers'] = (int) $row->total;
+        }
 
-        $torrent->forceFill([
-            'seeders' => $seeders,
-            'leechers' => $leechers,
-        ])->save();
+        $torrent->forceFill($totals)->save();
     }
 }
