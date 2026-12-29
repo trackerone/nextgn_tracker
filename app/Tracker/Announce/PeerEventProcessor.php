@@ -137,6 +137,7 @@ final class PeerEventProcessor
         $oldPeer = $result['old_peer'];
 
         $this->logIntegrityEvents($request, $user, $torrent, $peerId, $oldPeer, $data, $integrity);
+
         return $this->responseBuilder->successWithPeers(
             $result['torrent'],
             $peerId,
