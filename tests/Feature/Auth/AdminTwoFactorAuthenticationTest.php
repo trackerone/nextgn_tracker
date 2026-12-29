@@ -202,6 +202,21 @@ final class AdminTwoFactorAuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_lockdown_allows_a_pending_admin_to_finish_two_factor_login(): void
+    {
+        config(['security.lockdown' => true]);
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $secret = $this->enableTwoFactor($admin);
+        $this->get(route('admin-two-factor.challenge'))->assertStatus(503);
+        $this->loginToChallenge($admin);
+        $this->assertGuest();
+        $this->get(route('admin-two-factor.challenge'))->assertOk();
+        $this->post(route('admin-two-factor.challenge.store'), [
+            'code' => $this->currentCode($secret),
+        ])->assertRedirect();
+        $this->assertAuthenticatedAs($admin);
+    }
+
     private function loginToChallenge(User $admin): void
     {
         $this->post('/login', [
