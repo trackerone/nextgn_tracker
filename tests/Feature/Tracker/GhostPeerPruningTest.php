@@ -136,11 +136,15 @@ it('excludes expired peers from announce peer lists before physical cleanup', fu
         'last_announce_at' => now()->subMinutes(5),
     ]);
 
+    app(TorrentRepositoryInterface::class)->refreshPeerStats($torrent);
     $builder = app(AnnounceResponseBuilder::class);
     $result = $builder->successWithPeers(
         $torrent,
         'requester-peer-00001',
         50,
+        '10.0.0.3',
+        false,
+        false,
     );
     $duplicateResult = $builder->successWithoutPeers($torrent);
 

@@ -16,5 +16,6 @@ final readonly class AnnounceRequestData
         public ?string $event,
         public int $numwant,
         public ?string $ip,
+        public bool $compact = true,
     ) {}
 }

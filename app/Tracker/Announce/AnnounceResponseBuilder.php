@@ -7,64 +7,63 @@ namespace App\Tracker\Announce;
 use App\Models\Peer;
 use App\Models\Torrent;
 use App\Services\Settings\TrackerRuntimeSettings;
-use DateTimeInterface;
 
 final class AnnounceResponseBuilder
 {
     public function __construct(private readonly TrackerRuntimeSettings $settings) {}
 
-    public function successWithPeers(Torrent $torrent, string $excludingPeerId, int $numwant): AnnounceResult
-    {
-        $activeSince = now()->subMinutes(max(1, $this->settings->ghostTimeout()));
+    public function successWithPeers(
+        Torrent $torrent,
+        string $excludingPeerId,
+        int $numwant,
+        string $requesterIp,
+        bool $requesterIsSeeder,
+        bool $compact = true,
+    ): AnnounceResult {
+        if ($numwant <= 0) {
+            return $this->successWithoutPeers($torrent, $compact);
+        }
 
+        $ipv6 = str_contains($requesterIp, ':');
+        $query = Peer::query()
+            ->where('torrent_id', $torrent->getKey())
+            ->where('peer_id', '!=', $excludingPeerId)
+            ->where('last_announce_at', '>', now()->subMinutes(max(1, $this->settings->ghostTimeout())))
+            ->where('ip', $ipv6 ? 'like' : 'not like', '%:%')
+            ->whereBetween('port', [1, 65535]);
+
+        if ($requesterIsSeeder) {
+            $query->where('is_seeder', false);
+        }
+
+        $payload = $this->successWithoutPeers($torrent, $compact)->payload;
+        $buffer = '';
+        $peers = [];
+        foreach ($query->inRandomOrder()->limit($numwant)->get(['ip', 'port']) as $peer) {
+            $address = inet_pton((string) $peer->ip);
+            if ($address === false || strlen($address) !== ($ipv6 ? 16 : 4)) {
+                continue;
+            }
+
+            if ($compact) {
+                $buffer .= $address.pack('n', (int) $peer->port);
+            } else {
+                $peers[] = ['ip' => $peer->ip, 'port' => (int) $peer->port];
+            }
+        }
+
+        $payload[$compact && $ipv6 ? 'peers6' : 'peers'] = $compact ? $buffer : $peers;
+
+        return AnnounceResult::success($payload);
+    }
+
+    public function successWithoutPeers(Torrent $torrent, bool $compact = true): AnnounceResult
+    {
         return AnnounceResult::success([
             'complete' => (int) $torrent->seeders,
             'incomplete' => (int) $torrent->leechers,
             'interval' => $this->settings->announceInterval(),
-            'peers' => $this->peersForResponse(
-                torrentId: (int) $torrent->getKey(),
-                excludingPeer: $excludingPeerId,
-                limit: $numwant,
-                activeSince: $activeSince,
-            ),
+            'peers' => $compact ? '' : [],
         ]);
-    }
-
-    public function successWithoutPeers(Torrent $torrent): AnnounceResult
-    {
-        $activeSince = now()->subMinutes(max(1, $this->settings->ghostTimeout()));
-
-        return AnnounceResult::success([
-            'complete' => $this->activePeerCount((int) $torrent->getKey(), true, $activeSince),
-            'incomplete' => $this->activePeerCount((int) $torrent->getKey(), false, $activeSince),
-            'interval' => $this->settings->announceInterval(),
-            'peers' => [],
-        ]);
-    }
-
-    private function peersForResponse(int $torrentId, string $excludingPeer, int $limit, DateTimeInterface $activeSince): array
-    {
-        return Peer::query()
-            ->where('torrent_id', $torrentId)
-            ->where('peer_id', '!=', $excludingPeer)
-            ->where('last_announce_at', '>', $activeSince)
-            ->orderByDesc('last_announce_at')
-            ->orderBy('id')
-            ->limit($limit)
-            ->get(['ip', 'port'])
-            ->map(static fn (Peer $peer): array => [
-                'ip' => $peer->ip,
-                'port' => (int) $peer->port,
-            ])
-            ->all();
-    }
-
-    private function activePeerCount(int $torrentId, bool $isSeeder, DateTimeInterface $activeSince): int
-    {
-        return Peer::query()
-            ->where('torrent_id', $torrentId)
-            ->where('is_seeder', $isSeeder)
-            ->where('last_announce_at', '>', $activeSince)
-            ->count();
     }
 }

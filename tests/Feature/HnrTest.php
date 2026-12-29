@@ -195,6 +195,25 @@ final class HnrTest extends TestCase
         $this->assertSame(0, HnrAccount::query()->count());
     }
 
+    public function test_restricted_leecher_can_stop_without_clearing_restriction(): void
+    {
+        $this->enable();
+        $user = User::factory()->create();
+        $torrent = Torrent::factory()->create();
+        $id = str_repeat('b', 20);
+        $peer = Peer::factory()->for($user)->for($torrent)->create(['peer_id' => $id, 'left' => 500]);
+        HnrAccount::query()->create(['user_id' => $user->id, 'warnings' => 3, 'restricted_at' => now()]);
+        $url = '/announce/'.$user->ensurePasskey().'?'.http_build_query([
+            'info_hash' => $torrent->info_hash, 'peer_id' => bin2hex($id), 'port' => 6881,
+            'uploaded' => 0, 'downloaded' => 0, 'left' => 500,
+        ]);
+        $this->get($url.'&event=started')->assertSee('New downloads are restricted', false);
+        $reply = $this->get($url.'&event=stopped')->assertOk();
+        $this->assertSame('', app(BencodeService::class)->decode($reply->getContent())['peers']);
+        $this->assertModelMissing($peer);
+        $this->assertTrue(app(HnrService::class)->restricted($user));
+    }
+
     public function test_idle_announces_keep_peer_fresh_and_credit_seed_time_without_double_transfer_credit(): void
     {
         $this->enable();

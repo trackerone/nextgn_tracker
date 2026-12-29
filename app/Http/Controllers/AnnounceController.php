@@ -26,7 +26,7 @@ final class AnnounceController extends Controller
         return response(
             $this->bencode->encode($result->payload),
             200,
-            ['Content-Type' => 'text/plain; charset=utf-8'],
+            ['Content-Type' => 'application/octet-stream'],
         );
     }
 }
