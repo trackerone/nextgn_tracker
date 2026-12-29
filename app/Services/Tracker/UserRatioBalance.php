@@ -23,9 +23,7 @@ final class UserRatioBalance
     public function __construct(private readonly SiteSettingsRepository $settings) {}
 
     /**
-     * Effective ratio uses integrity-credited tracker traffic when available,
-     * falling back to historical user_torrents for legacy accounts. Sysop
-     * credits are separate and never alter actual transfer or HnR history.
+     * Only integrity-credited traffic and separate sysop credits count towards ratio.
      *
      * @return array{uploaded: int, downloaded: int, ratio: float|null}
      */
@@ -33,16 +31,8 @@ final class UserRatioBalance
     {
         $actual = UserStat::query()->where('user_id', $user->getKey())->first();
 
-        if ($actual === null || ((int) $actual->uploaded_bytes === 0 && (int) $actual->downloaded_bytes === 0)) {
-            $traffic = $user->userTorrents()
-                ->selectRaw('COALESCE(SUM(uploaded), 0) AS total_uploaded, COALESCE(SUM(downloaded), 0) AS total_downloaded')
-                ->first();
-            $uploaded = (int) data_get($traffic, 'total_uploaded', 0);
-            $downloaded = (int) data_get($traffic, 'total_downloaded', 0);
-        } else {
-            $uploaded = (int) $actual->uploaded_bytes;
-            $downloaded = (int) $actual->downloaded_bytes;
-        }
+        $uploaded = (int) ($actual->uploaded_bytes ?? 0);
+        $downloaded = (int) ($actual->downloaded_bytes ?? 0);
 
         $credit = UserRatioCredit::query()->where('user_id', $user->getKey())->first();
         $uploaded = max(0, $uploaded + (int) ($credit->uploaded_credit_bytes ?? 0));

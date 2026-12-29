@@ -18,6 +18,26 @@ final class SysopRatioCreditsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_raw_traffic_never_counts_with_zero_or_missing_stats(): void
+    {
+        $member = User::factory()->create();
+        $member->userTorrents()->create([
+            'torrent_id' => Torrent::factory()->create()->id,
+            'uploaded' => 999999,
+            'downloaded' => 123,
+        ]);
+        $stats = UserStat::query()->updateOrCreate(['user_id' => $member->id], [
+            'uploaded_bytes' => 0,
+            'downloaded_bytes' => 0,
+        ]);
+        $balance = app(UserRatioBalance::class);
+        $expected = ['uploaded' => 0, 'downloaded' => 0, 'ratio' => null];
+        $this->assertSame($expected, $balance->totals($member));
+
+        $stats->delete();
+        $this->assertSame($expected, $balance->totals($member));
+    }
+
     public function test_only_sysop_can_view_and_change_ratio_credits(): void
     {
         $member = User::factory()->create();
