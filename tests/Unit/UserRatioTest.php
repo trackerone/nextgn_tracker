@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Models\Torrent;
 use App\Models\User;
-use App\Models\UserTorrent;
+use App\Models\UserStat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -25,11 +24,10 @@ class UserRatioTest extends TestCase
     public function test_ratio_calculates_uploaded_to_downloaded(): void
     {
         $user = User::factory()->create();
-        $torrent = Torrent::factory()->create();
 
-        UserTorrent::factory()->for($user)->for($torrent)->create([
-            'uploaded' => 1_000,
-            'downloaded' => 500,
+        UserStat::query()->updateOrCreate(['user_id' => $user->id], [
+            'uploaded_bytes' => 1_000,
+            'downloaded_bytes' => 500,
         ]);
 
         $this->assertSame(1_000, $user->totalUploaded());
@@ -40,33 +38,29 @@ class UserRatioTest extends TestCase
     public function test_user_class_follows_ratio_thresholds(): void
     {
         $user = User::factory()->create();
-        $torrent = Torrent::factory()->create();
 
-        UserTorrent::factory()->for($user)->for($torrent)->create([
-            'uploaded' => 100,
-            'downloaded' => 400,
+        UserStat::query()->updateOrCreate(['user_id' => $user->id], [
+            'uploaded_bytes' => 100,
+            'downloaded_bytes' => 400,
         ]);
 
         $this->assertSame('Leech', $user->userClass());
 
-        $user->userTorrents()->delete();
-        UserTorrent::factory()->for($user)->for($torrent)->create([
-            'uploaded' => 400,
-            'downloaded' => 500,
+        UserStat::query()->updateOrCreate(['user_id' => $user->id], [
+            'uploaded_bytes' => 400,
+            'downloaded_bytes' => 500,
         ]);
         $this->assertSame('User', $user->userClass());
 
-        $user->userTorrents()->delete();
-        UserTorrent::factory()->for($user)->for($torrent)->create([
-            'uploaded' => 800,
-            'downloaded' => 1_000,
+        UserStat::query()->updateOrCreate(['user_id' => $user->id], [
+            'uploaded_bytes' => 800,
+            'downloaded_bytes' => 1_000,
         ]);
         $this->assertSame('Power User', $user->userClass());
 
-        $user->userTorrents()->delete();
-        UserTorrent::factory()->for($user)->for($torrent)->create([
-            'uploaded' => 1_500,
-            'downloaded' => 1_000,
+        UserStat::query()->updateOrCreate(['user_id' => $user->id], [
+            'uploaded_bytes' => 1_500,
+            'downloaded_bytes' => 1_000,
         ]);
         $this->assertSame('Elite', $user->userClass());
     }
