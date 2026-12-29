@@ -7,6 +7,7 @@ namespace App\Tracker\Announce;
 use App\Models\Peer;
 use App\Models\Torrent;
 use App\Services\Settings\TrackerRuntimeSettings;
+use Illuminate\Database\MySqlConnection;
 
 final class AnnounceResponseBuilder
 {
@@ -26,7 +27,7 @@ final class AnnounceResponseBuilder
 
         $ipv6 = str_contains($requesterIp, ':');
         $swarm = Peer::query()->where('torrent_id', $torrent->getKey());
-        if ($swarm->getConnection()->getDriverName() === 'mysql') {
+        if ($swarm->getConnection() instanceof MySqlConnection) {
             $swarm->forceIndex('peers_swarm_seek_idx');
         }
         $query = (clone $swarm)
