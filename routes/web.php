@@ -464,10 +464,10 @@ Route::middleware('auth')->prefix('account/api-keys')->name('account.api-keys.')
 | TRACKER ENDPOINTS
 |--------------------------------------------------------------------------
 */
-Route::middleware(['throttle:120,1', 'tracker.validate-announce'])
+Route::middleware(['throttle:tracker-announce', 'tracker.validate-announce'])
     ->get('/announce/{passkey}', AnnounceController::class)
     ->name('announce');
 
-Route::middleware(['throttle:120,1'])
+Route::middleware(['throttle:tracker-scrape'])
     ->get('/scrape/{passkey}', ScrapeController::class)
     ->name('scrape');
