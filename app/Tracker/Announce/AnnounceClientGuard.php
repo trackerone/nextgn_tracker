@@ -14,7 +14,8 @@ final class AnnounceClientGuard
     public function ensureAllowed(Request $request, User $user): ?AnnounceResult
     {
         $userAgent = (string) ($request->userAgent() ?? '');
-        if ($userAgent === '' || ! str_contains($userAgent, 'BannedClient')) {
+        $patterns = config('tracker_clients.banned_clients', []);
+        if ($userAgent === '' || ! array_any($patterns, static fn (string $pattern): bool => preg_match($pattern, $userAgent) === 1)) {
             return null;
         }
 

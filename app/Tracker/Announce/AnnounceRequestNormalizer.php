@@ -18,7 +18,7 @@ final class AnnounceRequestNormalizer
             'uploaded' => 'required|integer|min:0',
             'downloaded' => 'required|integer|min:0',
             'left' => 'required|integer|min:0',
-            'event' => 'sometimes|string|in:started,stopped,completed',
+            'event' => 'sometimes|string|in:started,stopped,completed,paused',
             'numwant' => 'sometimes|integer|min:0',
             'compact' => 'sometimes|boolean',
         ]);

@@ -77,4 +77,8 @@ php artisan view:cache
 : "${PORT:=10000}"
 export PORT
 
-exec frankenphp run --config /app/deploy/frankenphp/Caddyfile
+case "${NEXTGN_PROCESS:-web}" in
+  web) exec frankenphp run --config /app/deploy/frankenphp/Caddyfile ;;
+  scheduler) exec php artisan schedule:work ;;
+  *) echo "Unsupported NEXTGN_PROCESS (expected web or scheduler)." >&2; exit 1 ;;
+esac
