@@ -20,6 +20,7 @@ final class AnnounceRequestNormalizer
             'left' => 'required|integer|min:0',
             'event' => 'sometimes|string|in:started,stopped,completed',
             'numwant' => 'sometimes|integer|min:0',
+            'compact' => 'sometimes|boolean',
             'ip' => 'sometimes|ip',
         ]);
 
@@ -42,6 +43,7 @@ final class AnnounceRequestNormalizer
             event: isset($data['event']) ? (string) $data['event'] : null,
             numwant: max(0, min($numwant, 200)),
             ip: isset($data['ip']) ? (string) $data['ip'] : null,
+            compact: (bool) ($data['compact'] ?? true),
         );
     }
 }

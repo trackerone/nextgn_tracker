@@ -15,6 +15,7 @@ use App\Services\Settings\SiteSettingsRepository;
 use App\Services\Tracker\DownloadEligibilityPolicy;
 use App\Services\Tracker\RatioRulesConfig;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -1254,6 +1255,7 @@ class AnnounceTest extends TestCase
         ]);
 
         $response->assertOk();
+        $this->assertSame(200 * 6, strlen($this->decodeAnnouncePayload($response)['peers']));
         $this->assertStringNotContainsString('must not be greater than 200', (string) $response->getContent());
     }
 
@@ -1282,7 +1284,7 @@ class AnnounceTest extends TestCase
         $response->assertOk();
 
         $payload = $this->decodeAnnouncePayload($response);
-        $this->assertSame([], $payload['peers']);
+        $this->assertSame('', $payload['peers']);
     }
 
     public function test_numwant_missing_uses_default_cap_of_fifty(): void
@@ -1311,7 +1313,7 @@ class AnnounceTest extends TestCase
         $response->assertOk();
 
         $payload = $this->decodeAnnouncePayload($response);
-        $this->assertCount(50, $payload['peers']);
+        $this->assertSame(50 * 6, strlen($payload['peers']));
     }
 
     public function test_exact_duplicate_no_event_announce_refreshes_liveness_without_recounting_transfers(): void
@@ -1346,8 +1348,10 @@ class AnnounceTest extends TestCase
             ->where('peer_id', hex2bin($requesterPeerIdHex))
             ->firstOrFail();
 
-        $this->travel(1)->minutes();
+        config()->set('tracker.announce_min_interval_seconds', 30);
+        $this->travel(29)->seconds();
         $response = $this->announce($user, $infoHashHex, [
+            'compact' => 0,
             'peer_id' => $requesterPeerIdHex,
             'uploaded' => 123,
             'downloaded' => 456,
@@ -1374,7 +1378,7 @@ class AnnounceTest extends TestCase
         $this->assertSame($userTorrentBefore->downloaded, $userTorrentAfter->downloaded);
     }
 
-    public function test_default_peer_list_order_is_deterministic_when_announces_share_timestamp(): void
+    public function test_random_selection_preserves_eligible_peers_with_equal_timestamps(): void
     {
         $user = User::factory()->create();
         [$torrent, $infoHashHex] = $this->createTorrentWithInfoHashHex('torrent-deterministic-order');
@@ -1409,11 +1413,13 @@ class AnnounceTest extends TestCase
 
         $firstResponse = $this->announce($user, $infoHashHex, [
             'peer_id' => $requesterPeerId,
+            'compact' => 0,
             'numwant' => 2,
         ]);
         $secondResponse = $this->announce($user, $infoHashHex, [
             'peer_id' => $requesterPeerId,
             'uploaded' => 1,
+            'compact' => 0,
             'numwant' => 2,
         ]);
 
@@ -1425,7 +1431,90 @@ class AnnounceTest extends TestCase
         $firstPayload = $this->decodeAnnouncePayload($firstResponse);
         $secondPayload = $this->decodeAnnouncePayload($secondResponse);
 
-        $this->assertSame($firstPayload['peers'], $secondPayload['peers']);
+        foreach ([$firstPayload, $secondPayload] as $payload) {
+            $this->assertEqualsCanonicalizing(['10.0.0.2', '10.0.0.3'], array_column($payload['peers'], 'ip'));
+        }
+    }
+
+    public function test_idle_seeder_at_minimum_receives_only_reachable_leechers(): void
+    {
+        config()->set('tracker.announce_min_interval_seconds', 30);
+        $this->travelTo(now()->startOfSecond());
+        $user = User::factory()->create();
+        [$torrent, $hash] = $this->createTorrentWithInfoHashHex('idle-family');
+        foreach (['10.0.0.2', '10.0.0.3', '2001:db8::1'] as $ip) {
+            Peer::factory()->for($torrent)->create([
+                'ip' => $ip, 'port' => 6881, 'is_seeder' => $ip === '10.0.0.3', 'last_announce_at' => now(),
+            ]);
+        }
+
+        $params = ['left' => 0, 'ip' => '10.0.0.1'];
+        $this->announce($user, $hash, $params + ['event' => 'started'])->assertOk();
+        foreach ([30, 31, 60] as $seconds) {
+            $this->travel($seconds)->seconds();
+            $reply = $this->decodeAnnouncePayload($this->announce($user, $hash, $params));
+            $this->assertSame(inet_pton('10.0.0.2').pack('n', 6881), $reply['peers']);
+            $this->assertArrayNotHasKey('peers6', $reply);
+        }
+        $this->assertDatabaseMissing('security_events', ['event_type' => 'tracker.rate_limited']);
+        $reply = $this->decodeAnnouncePayload($this->announce($user, $hash, [
+            'ip' => '2001:db8::2', 'compact' => 1, 'left' => 0,
+        ]));
+        $this->assertSame('', $reply['peers']);
+        $this->assertSame(inet_pton('2001:db8::1').pack('n', 6881), $reply['peers6']);
+    }
+
+    public function test_empty_paths_do_not_select_or_count_the_swarm(): void
+    {
+        $user = User::factory()->create();
+        [$torrent, $hash] = $this->createTorrentWithInfoHashHex('empty-paths');
+        $this->announce(User::factory()->create(), $hash, [
+            'peer_id' => $this->makePeerIdHex('other'), 'event' => 'started', 'left' => 0,
+        ])->assertOk();
+        foreach ([['numwant' => 0], ['event' => 'stopped'], ['event' => 'stopped']] as $params) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $reply = $this->decodeAnnouncePayload($this->announce($user, $hash, $params));
+            $queries = DB::getQueryLog();
+            DB::disableQueryLog();
+            $this->assertSame('', $reply['peers']);
+            $this->assertSame(1, $reply['complete']);
+            $this->assertSame(isset($params['event']) ? 0 : 1, $reply['incomplete']);
+            foreach ($queries as $query) {
+                $sql = strtolower(str_replace(['"', '`'], '', $query['query']));
+                if (str_starts_with($sql, 'select') && str_contains($sql, 'from peers ')) {
+                    $this->assertStringContainsString('peer_id =', $sql);
+                    $this->assertStringNotContainsString('count(', $sql);
+                }
+            }
+        }
+        $this->assertSame(1, $torrent->peers()->count());
+    }
+
+    public function test_initial_peer_identity_collision_retries_once_without_double_credit(): void
+    {
+        $user = User::factory()->create();
+        [$torrent, $hash] = $this->createTorrentWithInfoHashHex('peer-race');
+        $attempts = 0;
+        Peer::creating(function (Peer $peer) use (&$attempts, $torrent): void {
+            if ($peer->torrent_id === $torrent->id && ++$attempts === 1) {
+                throw new \Illuminate\Database\UniqueConstraintViolationException(
+                    'testing', 'insert into peers', [], new \RuntimeException('peers_torrent_id_user_id_peer_id_unique')
+                );
+            }
+        });
+        $this->announce($user, $hash, ['event' => 'started', 'uploaded' => 200])->assertOk();
+        $this->assertSame(2, $attempts);
+        $this->assertSame(1, $torrent->peers()->count());
+        $this->assertSame(200, (int) UserTorrent::query()->where('user_id', $user->id)->sole()->uploaded);
+    }
+
+    public function test_invalid_peer_id_uses_danish_translation(): void
+    {
+        app()->setLocale('da');
+        [, $hash] = $this->createTorrentWithInfoHashHex('localized');
+        $reply = $this->announce(User::factory()->create(), $hash, ['peer_id' => 'short']);
+        $this->assertSame('peer_id skal være præcis 20 bytes.', $this->decodeAnnouncePayload($reply)['failure reason']);
     }
 
     public function test_stopped_after_completed_keeps_completion_idempotent_and_removes_peer(): void

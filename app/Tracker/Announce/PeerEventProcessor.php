@@ -9,17 +9,20 @@ use App\Models\Peer;
 use App\Models\Torrent;
 use App\Models\User;
 use App\Services\Hnr\HnrService;
+use App\Services\Settings\TrackerRuntimeSettings;
 use App\Services\Tracker\AnnounceCreditPolicy;
 use App\Services\Tracker\AnnounceIntegrityEvaluation;
 use App\Services\Tracker\DownloadEligibilityPolicy;
 use App\Services\Tracker\UserRatioStatsRecorder;
 use App\Services\UserTorrentService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 final class PeerEventProcessor
 {
     public function __construct(
+        private readonly TrackerRuntimeSettings $settings,
         private readonly UserTorrentService $userTorrents,
         private readonly TorrentRepositoryInterface $torrents,
         private readonly AnnounceSecurityLogger $securityLogger,
@@ -35,13 +38,13 @@ final class PeerEventProcessor
     {
         $peerId = $this->decoder->decode($data->peerId);
         if ($peerId === null) {
-            return AnnounceResult::failure('peer_id must be exactly 20 bytes.');
+            return AnnounceResult::failure(__('tracker.invalid_peer_id'));
         }
 
-        $hnrRestricted = $this->hnr->restricted($user);
+        $hnrRestricted = $data->event !== 'stopped' && $this->hnr->restricted($user);
         $hnrRecovery = $hnrRestricted && $this->hnr->recovering($user, $torrent);
         if ($data->left > 0 && $hnrRestricted && ! $hnrRecovery) {
-            return AnnounceResult::failure('New downloads are restricted by HnR. Resume outstanding torrents or contact staff.');
+            return AnnounceResult::failure(__('tracker.hnr_restricted'));
         }
 
         // Existing torrents may continue to seed/stop even when their ratio falls.
@@ -50,11 +53,13 @@ final class PeerEventProcessor
             $eligibility = $this->downloadEligibility->checkRatio($user, $torrent);
 
             if (! $eligibility['allowed']) {
-                return AnnounceResult::failure('Your ratio is too low to start new downloads.');
+                return AnnounceResult::failure(__('tracker.ratio_too_low'));
             }
         }
 
-        $result = DB::transaction(function () use ($request, $user, $torrent, $data, $peerId): array {
+        $process = function () use ($request, $user, $torrent, $data, $peerId): array {
+            // Serialize initial announces on a row that exists even before the peer does.
+            User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail(['id']);
             $oldPeer = Peer::query()
                 ->where('torrent_id', $torrent->getKey())
                 ->where('user_id', $user->getKey())
@@ -80,6 +85,7 @@ final class PeerEventProcessor
                 return ['short_circuit' => true];
             }
 
+            $previous = $oldPeer === null ? null : clone $oldPeer;
             $this->persistPeerState($request, $user, $torrent, $data, $peerId, $oldPeer);
 
             if ($this->persistUserTorrentState($user, $torrent, $data)) {
@@ -88,15 +94,35 @@ final class PeerEventProcessor
 
             $this->ratioStatsRecorder->record($user, $torrent, $integrity);
 
+            $locked = Torrent::query()->whereKey($torrent->getKey())->lockForUpdate()->firstOrFail();
+            if ($data->event === 'stopped' || $data->numwant <= 0) {
+                $this->updateCachedCounts($locked, $previous, $data);
+            } else {
+                $this->torrents->refreshPeerStats($locked);
+            }
+
             return [
+                'torrent' => $locked,
                 'short_circuit' => false,
                 'integrity' => $integrity,
-                'old_peer' => $oldPeer,
+                'old_peer' => $previous,
             ];
-        });
+        };
+
+        try {
+            $result = DB::transaction($process, 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            if (! str_contains($exception->getMessage(), 'peers_torrent_id_user_id_peer_id_unique')
+                && ! str_contains($exception->getMessage(), 'peers.torrent_id, peers.user_id, peers.peer_id')) {
+                throw $exception;
+            }
+
+            // Re-read the winner and recompute credit after a full rollback.
+            $result = DB::transaction($process);
+        }
 
         if (($result['short_circuit'] ?? false) === true) {
-            return $this->responseBuilder->successWithoutPeers($torrent);
+            return $this->responseBuilder->successWithoutPeers($torrent, $data->compact);
         }
 
         /** @var AnnounceIntegrityEvaluation $integrity */
@@ -105,9 +131,31 @@ final class PeerEventProcessor
         $oldPeer = $result['old_peer'];
 
         $this->logIntegrityEvents($request, $user, $torrent, $peerId, $oldPeer, $data, $integrity);
-        $this->torrents->refreshPeerStats($torrent);
+        return $this->responseBuilder->successWithPeers(
+            $result['torrent'],
+            $peerId,
+            $data->event === 'stopped' ? 0 : $data->numwant,
+            (string) ($data->ip ?? $request->ip() ?? '0.0.0.0'),
+            $data->left === 0,
+            $data->compact,
+        );
+    }
 
-        return $this->responseBuilder->successWithPeers($torrent, $peerId, $data->numwant);
+    private function updateCachedCounts(Torrent $torrent, ?Peer $previous, AnnounceRequestData $data): void
+    {
+        $cutoff = now()->subMinutes(max(1, $this->settings->ghostTimeout()));
+        $before = $previous?->last_announce_at?->gt($cutoff) ? (bool) $previous->is_seeder : null;
+        $after = $data->event === 'stopped' ? null : $data->left === 0;
+        if ($before === $after) {
+            return;
+        }
+
+        foreach (['seeders' => true, 'leechers' => false] as $column => $seeder) {
+            $delta = (int) ($after === $seeder) - (int) ($before === $seeder);
+            $torrent->{$column} = max(0, (int) $torrent->{$column} + $delta);
+        }
+
+        $torrent->save();
     }
 
     private function persistPeerState(Request $request, User $user, Torrent $torrent, AnnounceRequestData $data, string $peerId, ?Peer $existingPeer): void
@@ -163,7 +211,8 @@ final class PeerEventProcessor
 
     private function shouldShortCircuitDuplicateAnnounce(Request $request, AnnounceRequestData $data, ?Peer $peer): bool
     {
-        if ($peer === null) {
+        $minimum = max(0, (int) config('tracker.announce_min_interval_seconds'));
+        if ($peer?->last_announce_at === null || $peer->last_announce_at->getTimestamp() + $minimum <= now()->getTimestamp()) {
             return false;
         }
 
