@@ -157,7 +157,7 @@ final class PeerEventProcessor
 
         // A live peer staying in the same role needs no exclusive torrent lock.
         if (
-            $last !== null && $last > $cutoff->getTimestamp() && $previous?->is_seeder === $after
+            $last !== null && $last > $cutoff->getTimestamp() && $previous->is_seeder === $after
             && $this->canAdvance($torrent, $timeout, $now->getTimestamp())
             && ($empty || ! $this->expiredSince($torrent, $cutoff)->exists())
         ) {
@@ -175,7 +175,7 @@ final class PeerEventProcessor
         // The announcing row has already moved or been deleted. Account for it
         // relative to the previous snapshot, separately from all other expiries.
         $from = $valid ? (int) $locked->getAttribute('swarm_cutoff') : $cutoff->getTimestamp();
-        $before = $last !== null && $last > $from ? (bool) $previous?->is_seeder : null;
+        $before = $last !== null && $last > $from ? (bool) $previous->is_seeder : null;
         $expired = ['seeders' => 0, 'leechers' => 0];
         if (! $empty) {
             foreach ($this->expiredSince($locked, $cutoff)->selectRaw('is_seeder, COUNT(*) AS total')->groupBy('is_seeder')->toBase()->get() as $row) {

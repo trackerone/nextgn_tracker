@@ -52,9 +52,21 @@ class AnnounceScaleTest extends TestCase
                 ]);
                 $times = [];
                 for ($i = 0; $i <= ($scale && $mysql ? 10 : 1); $i++) {
+                    if ($scale && $mysql) {
+                        DB::flushQueryLog();
+                        DB::enableQueryLog();
+                    }
                     $start = hrtime(true);
                     $response = $this->get($url.'&event=started')->assertOk();
                     $elapsed = (hrtime(true) - $start) / 1000000;
+                    if ($scale && $mysql) {
+                        DB::disableQueryLog();
+                        foreach (DB::getQueryLog() as $entry) {
+                            if ($entry['time'] >= 20 && str_contains($entry['query'], 'peers')) {
+                                fprintf(STDERR, "SWARM_SQL sample=%d ms=%.2f template=%s\n", $i, $entry['time'], $entry['query']);
+                            }
+                        }
+                    }
                     $payload = app(BencodeService::class)->decode((string) $response->getContent());
                     $this->assertSame($expected + 1, $payload['complete'] + $payload['incomplete']);
                     $this->assertSame(min(50, $expected) * 6, strlen($payload['peers']));

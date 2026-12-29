@@ -26,6 +26,9 @@ final class AnnounceResponseBuilder
 
         $ipv6 = str_contains($requesterIp, ':');
         $swarm = Peer::query()->where('torrent_id', $torrent->getKey());
+        if ($swarm->getConnection()->getDriverName() === 'mysql') {
+            $swarm->forceIndex('peers_swarm_seek_idx');
+        }
         $query = (clone $swarm)
             ->where('peer_id', '!=', $excludingPeerId)
             ->where('last_announce_at', '>', now()->subMinutes(max(1, $this->settings->ghostTimeout())))
@@ -40,16 +43,17 @@ final class AnnounceResponseBuilder
         $buffer = '';
         $peers = [];
         // Seek from a random position in the torrent index, then wrap once.
-        $bounds = $swarm->toBase()->selectRaw('MIN(id) AS lo, MAX(id) AS hi')->first();
-        if ($bounds === null || $bounds->lo === null) {
+        $first = (clone $swarm)->orderBy('id')->value('id');
+        $last = $swarm->orderByDesc('id')->value('id');
+        if ($first === null || $last === null || $first > $last) {
             return AnnounceResult::success($payload);
         }
 
-        $pivot = random_int((int) $bounds->lo, (int) $bounds->hi);
+        $pivot = random_int((int) $first, (int) $last);
         $query->orderBy('id');
         $selected = (clone $query)->where('id', '>=', $pivot)->limit($numwant)->get(['ip', 'port']);
         $remaining = $numwant - $selected->count();
-        if ($remaining > 0 && $pivot > (int) $bounds->lo) {
+        if ($remaining > 0 && $pivot > (int) $first) {
             $selected = $selected->concat($query->where('id', '<', $pivot)->limit($remaining)->get(['ip', 'port']));
         }
 
