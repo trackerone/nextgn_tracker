@@ -23,6 +23,22 @@ class AnnounceTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_binary_announce_parameters_keep_leading_space_and_trailing_nul(): void
+    {
+        $user = User::factory()->create();
+        $hash = "\x20".str_repeat('h', 18)."\x00";
+        $peerId = "\x20".str_repeat('p', 18)."\x00";
+        $torrent = Torrent::factory()->create(['info_hash' => strtoupper(bin2hex($hash))]);
+        $query = http_build_query([
+            'info_hash' => $hash, 'peer_id' => $peerId,
+            'port' => 6881, 'uploaded' => 0, 'downloaded' => 0, 'left' => 0,
+        ], '', '&', PHP_QUERY_RFC3986);
+
+        $this->get('/announce/'.$user->ensurePasskey().'?'.$query)
+            ->assertOk()->assertDontSee('failure reason', false);
+        $this->assertSame($peerId, $torrent->peers()->sole()->peer_id);
+    }
+
     public function test_announce_uses_connection_address_even_when_ip_is_supplied(): void
     {
         $user = User::factory()->create();
