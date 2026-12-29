@@ -246,6 +246,11 @@ class AnnounceTest extends TestCase
         [$torrent, $infoHashHex] = $this->createTorrentWithInfoHashHex('torrent-low-ratio');
         $peerIdHex = $this->makePeerIdHex('low-ratio');
 
+        UserStat::query()->create([
+            'user_id' => $user->id,
+            'uploaded_bytes' => 10,
+            'downloaded_bytes' => 200,
+        ]);
         UserTorrent::factory()
             ->for($user)
             ->for($torrent)
