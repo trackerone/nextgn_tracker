@@ -49,7 +49,7 @@ Route::middleware(['api', 'api.hmac'])->group(function (): void {
     })->name('api.user');
 });
 
-Route::middleware(['api', 'auth', 'role.level:admin'])->prefix('admin/settings/tracker')->group(function (): void {
+Route::middleware(['web', 'auth', 'role.level:admin'])->prefix('admin/settings/tracker')->group(function (): void {
     Route::get('/ratio', [TrackerRatioSettingsController::class, 'show'])
         ->name('api.admin.settings.tracker.ratio.show');
 
@@ -76,7 +76,7 @@ Route::middleware(['web', 'auth', 'role.level:admin'])->prefix('admin/settings/m
         ->name('api.admin.settings.metadata.credentials.clear');
 });
 
-Route::middleware(['api', 'auth'])->group(function (): void {
+Route::middleware(['web', 'auth'])->group(function (): void {
     Route::get('/discovery/home', DiscoveryHomeController::class)
         ->middleware('permission:torrent.browse')->name('api.discovery.home');
 
