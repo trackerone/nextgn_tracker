@@ -36,6 +36,54 @@ class AnnounceTest extends TestCase
         $this->assertSame('192.0.2.7', $torrent->peers()->sole()->ip);
     }
 
+    public function test_snapshot_expires_only_stale_peers_and_recounts_after_timeout_change(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $settings = app(SiteSettingsRepository::class);
+        $settings->set('tracker.runtime.ghost_peer_timeout_minutes', 5, 'int');
+        [$torrent, $hash] = $this->createTorrentWithInfoHashHex('incremental-counts');
+        $user = User::factory()->create();
+        Peer::factory()->for($torrent)->create(['is_seeder' => true, 'last_announce_at' => now()->subMinutes(4)]);
+        $send = fn (int $left) => $this->decodeAnnouncePayload($this->announce($user, $hash, ['event' => 'started', 'left' => $left]));
+        $this->assertSame(1, $send(100)['complete']);
+        $this->travel(60)->seconds();
+        $result = $send(0);
+        $this->assertSame(1, $result['complete']);
+        $this->assertSame(0, $result['incomplete']);
+        $settings->set('tracker.runtime.ghost_peer_timeout_minutes', 10, 'int');
+        $this->assertSame(2, $send(0)['complete']);
+        $this->travel(11)->minutes();
+        $this->assertSame(1, $send(0)['complete']);
+        $this->assertSame(1, $torrent->fresh()->seeders);
+    }
+
+    public function test_warm_announce_skips_full_counts_and_repairs_drift_after_fifteen_minutes(): void
+    {
+        $user = User::factory()->create();
+        [$torrent, $hash] = $this->createTorrentWithInfoHashHex('warm-counts');
+        $this->announce($user, $hash, ['event' => 'started'])->assertOk();
+        $this->travel(60)->seconds();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $reply = $this->decodeAnnouncePayload($this->announce($user, $hash));
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+        $this->assertSame(1, $reply['incomplete']);
+        foreach ($queries as $query) {
+            $sql = strtolower(str_replace(['"', '`'], '', $query['query']));
+            if (str_contains($sql, 'from peers ')) {
+                $this->assertStringNotContainsString('count(', $sql);
+            }
+            if (str_contains($sql, 'from torrents ')) {
+                $this->assertStringNotContainsString('for update', $sql);
+            }
+        }
+
+        $torrent->forceFill(['seeders' => 999])->save();
+        $this->travel(15)->minutes();
+        $this->assertSame(0, $this->decodeAnnouncePayload($this->announce($user, $hash))['complete']);
+    }
+
     public function test_invalid_passkey_returns_failure(): void
     {
         [$torrent, $infoHashHex] = $this->createTorrentWithInfoHashHex('torrent-invalid-passkey');
