@@ -76,16 +76,24 @@ return Application::configure(basePath: dirname(__DIR__))
             SecurityHeadersMiddleware::class,
             RequestGuard::class,
             ResponseGuard::class,
-            LockdownModeMiddleware::class,
             OperationsRequestMetrics::class,
         ]);
 
+        // API routes that also use web must read their cookie before lockdown,
+        // while anonymous requests must be blocked before auth redirects.
+        $middleware->appendToPriorityList(
+            \Illuminate\Session\Middleware\StartSession::class,
+            LockdownModeMiddleware::class,
+        );
+
         $middleware->web(append: [
+            LockdownModeMiddleware::class,
             ActiveUserMiddleware::class,
             EnsureAdminTwoFactorAuthentication::class,
         ]);
 
         $middleware->api(prepend: [
+            LockdownModeMiddleware::class,
             'throttle:60,1',
         ]);
 
