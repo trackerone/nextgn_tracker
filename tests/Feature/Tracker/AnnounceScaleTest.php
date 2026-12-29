@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Tracker;
 
+use App\Models\Peer;
 use App\Models\Torrent;
 use App\Models\User;
 use App\Services\BencodeService;
+use App\Services\Tracker\GhostPeerPruner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -29,7 +31,7 @@ class AnnounceScaleTest extends TestCase
         foreach ($targets as $target) {
             while ($offset < $target) {
                 $size = min(10000, $target - $offset);
-                $series = "SELECT $offset + a.d + b.d*10 + c.d*100 + d.d*1000 AS n FROM $digits a CROSS JOIN $digits b CROSS JOIN $digits c CROSS JOIN $digits d LIMIT $size";
+                $series = "SELECT $offset + a.d + b.d*10 + c.d*100 + d.d*1000 AS n FROM $digits a CROSS JOIN $digits b CROSS JOIN $digits c CROSS JOIN $digits d ORDER BY n LIMIT $size";
                 $identity = $mysql ? 'LPAD(n, 20, 0)' : "printf('%020d', n)";
                 $ip = $mysql ? 'INET_NTOA(167772161 + n)' : "'10.0.0.1'";
                 DB::insert("INSERT INTO peers (torrent_id, user_id, peer_id, ip, port, is_seeder, last_announce_at)
@@ -65,6 +67,14 @@ class AnnounceScaleTest extends TestCase
                 $this->get($url.'&event=stopped')->assertOk();
                 $this->assertDatabaseMissing('peers', ['user_id' => $client->id]);
             }
+        }
+
+        if ($offset === 1000) {
+            DB::table('peers')->update(['last_announce_at' => now()->subHours(2)]);
+            Peer::factory()->for($large)->create(['last_announce_at' => now()->subHours(2)]);
+            $result = app(GhostPeerPruner::class)->prune(now()->subHour());
+            $this->assertSame(['matched' => 1001, 'deleted' => 1001, 'affected_torrents' => 2], $result);
+            $this->assertDatabaseCount('peers', 0);
         }
     }
 }
