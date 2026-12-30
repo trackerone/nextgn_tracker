@@ -89,6 +89,7 @@
                         </svg>
                     </button>
                 </form>
+                <a class="nextgn-auth-link" href="{{ route('password.request') }}">Forgot your password?</a>
 
                 @if (Route::has('register') && app(\App\Services\Settings\RegistrationPolicy::class)->allowsRegistration())
                     <div class="nextgn-auth-register">
