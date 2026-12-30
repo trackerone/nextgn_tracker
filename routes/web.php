@@ -405,6 +405,8 @@ Route::middleware(['auth'])->group(function (): void {
     Route::delete('/account/people/{user:public_slug}', [AccountPeopleController::class, 'destroy'])->middleware('throttle:30,1')->name('account.people.destroy');
 
     Route::get('/account/snatches', [AccountSnatchController::class, 'index'])->name('account.snatches');
+    Route::post('/account/invites/{invite}/revoke', \App\Http\Controllers\RevokeInviteController::class)
+        ->middleware('throttle:30,1')->name('account.invites.revoke');
     Route::get('/account/invites', [AccountInviteController::class, 'index'])->name('account.invites');
     Route::post('/account/invites', [AccountInviteController::class, 'store'])
         ->middleware(['permission:invites.create', 'throttle:5,1440'])->name('account.invites.store');

@@ -94,6 +94,13 @@ class RegisteredUserController extends Controller
             ]);
         }
 
+        if ($invite->inviter_user_id !== null) {
+            $owner = User::query()->lockForUpdate()->find($invite->inviter_user_id);
+            if (! $owner || $owner->isBanned() || $owner->isDisabled()) {
+                throw ValidationException::withMessages(['invite_code' => __('Invalid invite code.')]);
+            }
+        }
+
         if ($invite->isExpired() || ! $invite->hasRemainingUses()) {
             throw ValidationException::withMessages([
                 'invite_code' => __('Invite has expired or has no remaining uses.'),
