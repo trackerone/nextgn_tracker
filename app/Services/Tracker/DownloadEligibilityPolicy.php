@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\Tracker;
 
+use App\Models\HnrObligation;
 use App\Models\Torrent;
 use App\Models\User;
 use App\Services\Hnr\HnrService;
+use Illuminate\Database\Eloquent\Builder;
 
 final class DownloadEligibilityPolicy
 {
@@ -48,6 +50,34 @@ final class DownloadEligibilityPolicy
             return ['allowed' => true, 'reason' => 'freeleech'];
         }
 
+        return $this->standardRatio($user);
+    }
+
+    /** @param Builder<Torrent> $query */
+    public function constrainFeed(User $user, Builder $query): void
+    {
+        if ($this->hnr->restricted($user)) {
+            // Same recovery rules as HnrService::recovering, in one candidate query.
+            $query->where(static function (Builder $eligible) use ($user): void {
+                $eligible->where('user_id', $user->id)
+                    ->orWhereIn('id', HnrObligation::query()->select('torrent_id')->where('user_id', $user->id));
+            });
+
+            return;
+        }
+
+        if ($this->ratioRulesConfig->enforcementEnabled() && ! $this->standardRatio($user)['allowed']) {
+            if ($this->ratioRulesConfig->freeleechBypassEnabled()) {
+                $query->where('is_freeleech', true);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
+    }
+
+    /** @return array{allowed: bool, reason: string} */
+    private function standardRatio(User $user): array
+    {
         $balance = $this->balance->totals($user);
         $uploadedBytes = $balance['uploaded'];
         $downloadedBytes = $balance['downloaded'];
