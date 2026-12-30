@@ -58,7 +58,14 @@
                     <tbody class="divide-y divide-slate-800">
                         @foreach ($invites as $invite)
                             <tr>
-                                <td class="p-3"><code class="select-all">{{ $invite->code }}</code></td>
+                                <td class="p-3"><code class="select-all">{{ $invite->code }}</code>
+                                    @if (!$invite->isExpired() && $invite->hasRemainingUses() && (auth()->user()->isAdmin() || (int) $invite->inviter_user_id === auth()->id()))
+                                        <form method="POST" action="{{ route('account.invites.revoke', $invite) }}">
+                                            @csrf
+                                            <button class="mt-2 text-sm text-red-300 underline" type="submit">Revoke invitation</button>
+                                        </form>
+                                    @endif
+                                </td>
                                 <td class="p-3">{{ $invite->uses }}</td>
                                 <td class="p-3">{{ $invite->max_uses }}</td>
                                 <td class="p-3 whitespace-nowrap">{{ optional($invite->expires_at)->format('Y-m-d H:i') ?? 'Never' }}</td>
