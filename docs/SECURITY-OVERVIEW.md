@@ -44,3 +44,9 @@ Sign the uppercase method, raw request target, Unix timestamp in seconds, nonce 
 For example, the bytes to sign are `GET\n/api/user?b=1&a=x%20y&a=z\n1700000000\nexample-nonce\n` where each `\n` denotes one LF. Send the signature in `X-Api-Signature` and the matching nonce in `X-Api-Nonce`.
 
 **Breaking change** — Sign the final path including the API prefix and the exact query as transmitted, without scheme, host or fragment. Preserve ordering, duplicates and escaping. Do not append a question mark for requests without a query. Update clients and preserve the target through proxies before rollout. Path-only signatures for requests with queries and stripped prefixes are rejected.
+
+## Migrating legacy API keys
+
+Legacy plaintext and global HMAC keys are disabled by default. Before deployment, issue a new per-key credential from the account API key settings for each existing legacy client. Replace the client key and use its final 64-character secret as text for signing. Verify a signed GET to `/api/user` and revoke the old key. Upgrading plaintext storage alone does not replace the global signing secret.
+
+Remove any explicit `SECURITY_API_ALLOW_LEGACY_KEYS=true` override or set it to false, then rebuild cached configuration with `php artisan config:cache` and restart long-running workers.

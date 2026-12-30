@@ -186,7 +186,7 @@ final class ApiKeyHmacMiddleware
 
     private function legacyKeysAllowed(): bool
     {
-        return (bool) config('security.api.allow_legacy_keys', true);
+        return (bool) config('security.api.allow_legacy_keys', false);
     }
 
     private function markNonceAsUsed(ApiKey $apiKey, string $nonce, int $ttlSeconds): bool

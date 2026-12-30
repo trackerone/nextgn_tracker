@@ -14,6 +14,11 @@ class ApiKeyHmacMiddlewareTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_legacy_keys_are_disabled_by_default(): void
+    {
+        $this->assertFalse(config('security.api.allow_legacy_keys'));
+    }
+
     public function test_query_is_bound_to_the_exact_request_target(): void
     {
         $key = ApiKey::generateKey();
@@ -76,7 +81,7 @@ class ApiKeyHmacMiddlewareTest extends TestCase
 
     public function test_legacy_global_hmac_signature_format_still_allows_access(): void
     {
-        config(['security.api.hmac_secret' => 'test-secret']);
+        config(['security.api.hmac_secret' => 'test-secret', 'security.api.allow_legacy_keys' => true]);
 
         $plainKey = $this->legacyStructuredKey();
         ApiKey::factory()->withPlainKey($plainKey)->for(User::factory())->create();
@@ -126,7 +131,7 @@ class ApiKeyHmacMiddlewareTest extends TestCase
 
     public function test_legacy_plaintext_key_is_upgraded_on_first_successful_use(): void
     {
-        config(['security.api.hmac_secret' => 'test-secret']);
+        config(['security.api.hmac_secret' => 'test-secret', 'security.api.allow_legacy_keys' => true]);
 
         $plainKey = bin2hex(random_bytes(32));
         $apiKey = ApiKey::factory()->legacyPlaintext($plainKey)->for(User::factory())->create();
@@ -165,7 +170,7 @@ class ApiKeyHmacMiddlewareTest extends TestCase
     {
         Log::spy();
         Log::shouldReceive('channel')->with('security')->andReturnSelf();
-        config(['security.api.hmac_secret' => 'test-secret']);
+        config(['security.api.hmac_secret' => 'test-secret', 'security.api.allow_legacy_keys' => true]);
 
         $plainKey = bin2hex(random_bytes(32));
         $apiKey = ApiKey::factory()->legacyPlaintext($plainKey)->for(User::factory())->create();
