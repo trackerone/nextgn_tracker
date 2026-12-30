@@ -72,22 +72,10 @@ ensureDir("$root/storage/framework/views");
 ensureDir("$root/storage/framework/sessions");
 @chmod("$root/storage", 0775);
 
-// 4) routes/web.php (fallback "it works")
-put("$root/routes/web.php", "<?php\nuse Illuminate\\Support\\Facades\\Route;\nRoute::get('/', fn() => view('welcome'));\n");
+// 4) routes/web.php (fallback when no routes exist)
+put("$root/routes/web.php", "<?php\nuse Illuminate\\Support\\Facades\\Route;\nRoute::get('/', fn() => response('Application routes missing.', 503));\n");
 
-// 5) resources/views/welcome.blade.php
-$welcome = <<<'BLADE'
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PU-239 NextGN</title></head>
-<body style="font-family:system-ui,Segoe UI,Arial,sans-serif;padding:3rem">
-<h1>PU-239 NextGN is running 🎉</h1>
-<p>Environment: {{ app()->environment() }} — Laravel {{ app()->version() }}</p>
-</body></html>
-BLADE;
-put("$root/resources/views/welcome.blade.php", $welcome);
-
-// 6) .env.example + .env
+// 5) .env.example + .env
 $envExample = <<<'ENV'
 APP_NAME=PU239
 APP_ENV=production
