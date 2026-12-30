@@ -402,6 +402,7 @@ final class TorrentUploadApiResourceTest extends TestCase
             'announce' => 'http://localhost/announce',
             'info' => [
                 'name' => $infoName,
+                'private' => 1,
                 'piece length' => 16384,
                 'length' => 1024,
                 'pieces' => str_repeat($piecesSeed, 20),

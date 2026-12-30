@@ -270,6 +270,7 @@ final class UploadPublishModerationSliceTest extends TestCase
             'announce' => 'http://localhost/announce',
             'info' => [
                 'name' => 'Slice Upload',
+                'private' => 1,
                 'piece length' => 16384,
                 'length' => 1024,
                 'pieces' => str_repeat('a', 20),

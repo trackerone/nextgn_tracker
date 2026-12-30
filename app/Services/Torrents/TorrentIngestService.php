@@ -41,6 +41,10 @@ final class TorrentIngestService
         }
 
         $info = $decoded['info'];
+        if (($info['private'] ?? null) !== 1) {
+            throw new InvalidArgumentException('Torrent must have info.private=1.');
+        }
+
         $infoHash = Str::upper(sha1($this->bencode->encode($info)));
         $existing = Torrent::query()->where('info_hash', $infoHash)->first();
 

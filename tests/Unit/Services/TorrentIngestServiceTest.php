@@ -88,6 +88,7 @@ class TorrentIngestServiceTest extends TestCase
     {
         $info = array_merge([
             'name' => 'Sample',
+            'private' => 1,
             'piece length' => 16384,
             'length' => 1024,
             'pieces' => str_repeat('a', 20),

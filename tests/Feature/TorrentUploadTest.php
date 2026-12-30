@@ -543,6 +543,7 @@ class TorrentUploadTest extends TestCase
             'announce' => 'http://localhost/announce',
             'info' => [
                 'name' => $name,
+                'private' => 1,
                 'piece length' => 16384,
                 'length' => $length,
                 'pieces' => str_repeat('a', 20),
