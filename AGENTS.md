@@ -2,6 +2,15 @@
 
 This file defines default operating rules for Codex agents in this repository.
 
+## Release freeze (read first)
+* The only goal is the closed alpha defined in `docs/V1.md`.
+* No new features, pages or abstractions unless `docs/V1.md` lists them.
+* A new idea goes under "Later" in `docs/V1.md`. Do not build it.
+* Never change production code only to make a test pass. If the test is wrong, say so.
+* Reproduce a reported bug with a failing test before fixing it.
+* Search for existing code before adding a class. Delete what your change makes redundant.
+* A doc or a green CI run is not proof that a user flow works. State what was not run for real.
+
 ## NextGN working rules
 * Prefer the smallest correct diff
 * Never weaken lint, tests, or CI gates
