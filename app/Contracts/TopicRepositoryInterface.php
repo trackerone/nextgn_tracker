@@ -9,7 +9,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface TopicRepositoryInterface
 {
-    public function paginate(int $perPage = 50): LengthAwarePaginator;
+    public function paginate(int $perPage = 50, ?int $forumId = null): LengthAwarePaginator;
 
     public function findById(int $id): ?Topic;
 

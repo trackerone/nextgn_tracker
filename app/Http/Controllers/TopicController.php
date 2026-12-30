@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Contracts\PostRepositoryInterface;
 use App\Contracts\TopicRepositoryInterface;
 use App\Http\Requests\Forum\StoreTopicRequest;
+use App\Models\Forum;
 use App\Models\Topic;
 use App\Services\MarkdownService;
 use App\Services\TopicSlugService;
@@ -26,22 +27,39 @@ class TopicController extends Controller
         // Dependencies are injected via the constructor.
     }
 
-    public function index(Request $request): Response
+    public function storeForum(Request $request): Response
     {
-        $topics = $this->topics->paginate(perPage: 20);
+        $this->authorize('create', Forum::class);
+        $data = $request->validate(['name' => ['required', 'string', 'min:2', 'max:100', 'unique:forums,name']]);
+        $forum = Forum::query()->create($data);
+
+        return redirect()->route('forums.show', $forum);
+    }
+
+    public function index(Request $request, ?Forum $forum = null): Response
+    {
+        $topics = $this->topics->paginate(perPage: 20, forumId: $forum?->getKey());
 
         if (! $request->expectsJson()) {
-            return response()->view('forum.index', ['topics' => $topics]);
+            return response()->view('forum.index', [
+                'topics' => $topics,
+                'forum' => $forum,
+                'forums' => Forum::query()->orderBy('name')->get()->keyBy('id'),
+            ]);
         }
 
         return response()->json($this->formatTopics($topics));
     }
 
-    public function create(): Response
+    public function create(?Forum $forum = null): Response
     {
-        $this->authorize('create', Topic::class);
+        if ($forum === null) {
+            $this->authorize('create', Topic::class);
+        } else {
+            $this->authorize('startThread', $forum);
+        }
 
-        return response()->view('forum.create');
+        return response()->view('forum.create', ['forum' => $forum]);
     }
 
     public function show(Request $request, Topic $topic): Response
@@ -62,17 +80,22 @@ class TopicController extends Controller
         ]);
     }
 
-    public function store(StoreTopicRequest $request): Response
+    public function store(StoreTopicRequest $request, ?Forum $forum = null): Response
     {
-        $this->authorize('create', Topic::class);
+        if ($forum === null) {
+            $this->authorize('create', Topic::class);
+        } else {
+            $this->authorize('startThread', $forum);
+        }
 
         $user = $request->user();
         $data = $request->validated();
         $slug = $this->slugService->generate($data['title']);
 
-        $topic = DB::transaction(function () use ($user, $data, $slug) {
+        $topic = DB::transaction(function () use ($user, $data, $slug, $forum) {
             $topic = $this->topics->create([
                 'user_id' => $user?->getKey(),
+                'forum_id' => $forum?->getKey() ?? Forum::query()->where('name', 'General')->value('id'),
                 'slug' => $slug,
                 'title' => $data['title'],
             ]);

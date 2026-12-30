@@ -36,7 +36,7 @@ final class CommunityBrowserPagesTest extends TestCase
         $this->get('/topics')->assertRedirect(route('login'));
         $this->get('/pm')->assertRedirect(route('login'));
         $user = User::factory()->create(['email_verified_at' => null]);
-        $this->actingAs($user)->get('/topics')->assertOk()->assertSee('Admins and sysops create topics');
+        $this->actingAs($user)->get('/topics')->assertOk()->assertSee('Verify your email to start a topic')->assertSee(route('verification.send'))->assertDontSee('Create forum');
         $this->get(route('topics.create'))->assertForbidden();
         $this->post('/topics', ['title' => 'Not allowed', 'body_md' => 'Not verified'])->assertForbidden();
     }

@@ -19,6 +19,7 @@ class Topic extends Model
      */
     protected $fillable = [
         'user_id',
+        'forum_id',
         'slug',
         'title',
         'is_locked',
