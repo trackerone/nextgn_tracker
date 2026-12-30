@@ -107,6 +107,23 @@ Common failure points and fixes:
 - Stale config/feature flags: run `php artisan config:clear` then `php artisan config:cache`.
 - Jobs not processing after deploy: confirm worker is running and restart queue workers.
 
+## One-shot release job
+
+The deployment owner runs this step once per release. The hosting platform must
+serialize releases. Use the same database, secrets and environment as the app.
+Check the database backup first and stop incompatible old processes if required.
+
+```sh
+sh /app/tools/release.sh
+```
+
+Set this as the release command on the new image, replacing the default command
+for that job only. It runs the migration step shown above. Do not run both.
+For a source checkout use `sh tools/release.sh` after installing dependencies.
+Do not start new web, worker or scheduler replicas until the job exits zero.
+On failure, halt the rollout, inspect `php artisan migrate:status` and reconcile
+partial changes before retrying. Do not blindly roll back production data.
+
 ## Storage permissions and ownership
 
 If write failures appear (`Permission denied`):
