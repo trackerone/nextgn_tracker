@@ -8,10 +8,14 @@ use InvalidArgumentException;
 
 final class BencodeService
 {
-    /**
-     * @param  mixed  $value
-     */
-    public function encode($value): string
+    private const MAX_DEPTH = 64;
+
+    public function encode(mixed $value): string
+    {
+        return $this->encodeValue($value, 0);
+    }
+
+    private function encodeValue(mixed $value, int $depth): string
     {
         if (is_int($value)) {
             return 'i'.$value.'e';
@@ -21,11 +25,18 @@ final class BencodeService
             return strlen($value).':'.$value;
         }
 
+        $dictionary = $value instanceof BencodeDictionary;
+        if ($dictionary) {
+            $value = $value->entries;
+        }
         if (is_array($value)) {
-            if (array_is_list($value)) {
+            if ($depth >= self::MAX_DEPTH) {
+                throw new InvalidArgumentException('Bencode nesting exceeds 64 containers.');
+            }
+            if (! $dictionary && array_is_list($value)) {
                 $out = 'l';
                 foreach ($value as $item) {
-                    $out .= $this->encode($item);
+                    $out .= $this->encodeValue($item, $depth + 1);
                 }
 
                 return $out.'e';
@@ -33,7 +44,7 @@ final class BencodeService
 
             $keys = array_keys($value);
             foreach ($keys as $k) {
-                if (! is_string($k)) {
+                if (! $dictionary && ! is_string($k)) {
                     throw new InvalidArgumentException('Dictionary keys must be strings.');
                 }
             }
@@ -42,8 +53,8 @@ final class BencodeService
 
             $out = 'd';
             foreach ($keys as $k) {
-                $out .= $this->encode($k);
-                $out .= $this->encode($value[$k]);
+                $out .= $this->encode((string) $k);
+                $out .= $this->encodeValue($value[$k], $depth + 1);
             }
 
             return $out.'e';
@@ -72,7 +83,7 @@ final class BencodeService
     /**
      * @return mixed
      */
-    private function decodeValue(string $payload, int &$offset, int $len)
+    private function decodeValue(string $payload, int &$offset, int $len, int $depth = 0)
     {
         if ($offset >= $len) {
             throw new InvalidArgumentException('Unexpected end of payload.');
@@ -80,10 +91,14 @@ final class BencodeService
 
         $char = $payload[$offset];
 
+        if (($char === 'd' || $char === 'l') && $depth >= self::MAX_DEPTH) {
+            throw new InvalidArgumentException('Bencode nesting exceeds 64 containers.');
+        }
+
         return match ($char) {
             'i' => $this->decodeInteger($payload, $offset, $len),
-            'l' => $this->decodeList($payload, $offset, $len),
-            'd' => $this->decodeDictionary($payload, $offset, $len),
+            'l' => $this->decodeList($payload, $offset, $len, $depth + 1),
+            'd' => $this->decodeDictionary($payload, $offset, $len, $depth + 1),
             default => ($char >= '0' && $char <= '9')
                 ? $this->decodeString($payload, $offset, $len)
                 : throw new InvalidArgumentException('Invalid bencode value type at offset '.$offset.'.'),
@@ -146,7 +161,7 @@ final class BencodeService
     /**
      * @return array<int, mixed>
      */
-    private function decodeList(string $payload, int &$offset, int $len): array
+    private function decodeList(string $payload, int &$offset, int $len, int $depth): array
     {
         if ($offset >= $len || $payload[$offset] !== 'l') {
             throw new InvalidArgumentException('Invalid list prefix.');
@@ -166,14 +181,14 @@ final class BencodeService
                 return $items;
             }
 
-            $items[] = $this->decodeValue($payload, $offset, $len);
+            $items[] = $this->decodeValue($payload, $offset, $len, $depth);
         }
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|BencodeDictionary
      */
-    private function decodeDictionary(string $payload, int &$offset, int $len): array
+    private function decodeDictionary(string $payload, int &$offset, int $len, int $depth): array|BencodeDictionary
     {
         if ($offset >= $len || $payload[$offset] !== 'd') {
             throw new InvalidArgumentException('Invalid dictionary prefix.');
@@ -190,6 +205,11 @@ final class BencodeService
             if ($payload[$offset] === 'e') {
                 $offset++; // consume dict terminator
 
+                // PHP collapses numeric string keys to integers and treats [] as a list.
+                if ($items === [] || array_any(array_keys($items), 'is_int')) {
+                    return new BencodeDictionary($items);
+                }
+
                 return $items;
             }
 
@@ -199,7 +219,7 @@ final class BencodeService
             }
 
             $key = $this->decodeString($payload, $offset, $len);
-            $items[$key] = $this->decodeValue($payload, $offset, $len);
+            $items[$key] = $this->decodeValue($payload, $offset, $len, $depth);
         }
     }
 }
