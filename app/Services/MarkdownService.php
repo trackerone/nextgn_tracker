@@ -50,8 +50,12 @@ final class MarkdownService
         // 4) Escape everything else
         $html = $this->escape($html);
 
-        // 5) Strip dangerous tokens even if they appear as text (tests require no "onclick=" substring)
-        $html = preg_replace('/on[a-z0-9_]+\s*=/i', '', $html) ?? $html;
+        // Event attributes only have meaning in tags. Preserve ordinary assignments.
+        $html = preg_replace_callback(
+            '/&lt;[a-z](?:(?!&gt;|&lt;).)*&gt;/is',
+            static fn (array $tag): string => preg_replace('/\bon[a-z0-9_]+\s*=/i', '', $tag[0]) ?? $tag[0],
+            $html
+        ) ?? $html;
         $html = preg_replace('/javascript\s*:/i', '', $html) ?? $html;
 
         // 6) Restore safe anchors
