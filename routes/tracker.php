@@ -6,7 +6,7 @@ use App\Http\Controllers\AnnounceController;
 use App\Http\Controllers\ScrapeController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['throttle:tracker-announce', 'tracker.validate-announce'])
+Route::middleware(['throttle:tracker-announce'])
     ->get('/announce/{passkey}', AnnounceController::class)
     ->name('announce');
 

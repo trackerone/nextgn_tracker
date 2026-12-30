@@ -15,7 +15,6 @@ use App\Http\Middleware\RequestGuard;
 use App\Http\Middleware\RequireRoleLevel;
 use App\Http\Middleware\ResponseGuard;
 use App\Http\Middleware\SecurityHeadersMiddleware;
-use App\Http\Middleware\Tracker\PassThroughAnnounceValidation;
 use App\Models\SecurityAuditLog;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
@@ -75,7 +74,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'role.level' => RequireRoleLevel::class,
             'permission' => EnsureFeaturePermission::class,
             'lockdown' => LockdownModeMiddleware::class,
-            'tracker.validate-announce' => PassThroughAnnounceValidation::class,
         ]);
 
         $middleware->append([
