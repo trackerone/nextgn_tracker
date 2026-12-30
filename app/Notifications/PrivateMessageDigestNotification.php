@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Models\Message;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -22,6 +23,11 @@ class PrivateMessageDigestNotification extends Notification implements ShouldQue
         private readonly Collection $messages,
         private readonly string $frequency,
     ) {}
+
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return $notifiable instanceof User && ! $notifiable->isBanned() && ! $notifiable->isDisabled();
+    }
 
     public function via(object $notifiable): array
     {

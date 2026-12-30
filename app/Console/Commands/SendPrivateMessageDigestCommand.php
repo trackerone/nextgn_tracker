@@ -10,7 +10,7 @@ use App\Models\User;
 use App\Notifications\PrivateMessageDigestNotification;
 use App\Services\Operations\RuntimeJobGate;
 use Illuminate\Console\Command;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class SendPrivateMessageDigestCommand extends Command
 {
@@ -36,42 +36,49 @@ class SendPrivateMessageDigestCommand extends Command
 
         $since = $frequency === 'weekly' ? now()->subWeek() : now()->subDay();
 
-        /** @var Collection<int, Message> $messages */
-        $messages = Message::query()
-            ->whereNull('read_at')
-            ->where('created_at', '>=', $since)
-            ->with(['conversation', 'sender'])
-            ->get();
+        $sent = 0;
+        $cursor = 0;
+        $through = now();
 
-        if ($messages->isEmpty()) {
-            $this->info('No unread messages found.');
+        do {
+            // Lock each bounded batch until the database queue and markers commit together.
+            $count = DB::transaction(static function () use ($since, $through, $frequency, &$cursor, &$sent): int {
+                $messages = Message::query()
+                    ->where('id', '>', $cursor)
+                    ->whereNull('digest_queued_at')
+                    ->whereNull('read_at')
+                    ->whereBetween('created_at', [$since, $through])
+                    ->with(['conversation', 'sender'])
+                    ->orderBy('id')->limit(200)->lockForUpdate()->get();
+                if ($messages->isEmpty()) {
+                    return 0;
+                }
 
-            return self::SUCCESS;
-        }
+                $cursor = (int) $messages->max('id');
+                $grouped = $messages->groupBy(static function (Message $message): int {
+                    /** @var Conversation $conversation */
+                    $conversation = $message->conversation;
 
-        $grouped = $messages->groupBy(static function (Message $message): int {
-            /** @var Conversation $conversation */
-            $conversation = $message->conversation;
+                    return $conversation->otherParticipantId((int) $message->sender_id);
+                });
+                $users = User::query()->whereIn('id', $grouped->keys())
+                    ->where('is_banned', false)->where('is_disabled', false)->get()->keyBy('id');
 
-            return $conversation->otherParticipantId((int) $message->sender_id);
-        });
+                foreach ($grouped as $recipientId => $items) {
+                    $recipient = $users->get((int) $recipientId);
+                    if ($recipient === null) {
+                        continue;
+                    }
+                    $recipient->notify(new PrivateMessageDigestNotification($items, $frequency));
+                    Message::query()->whereKey($items->pluck('id')->all())->toBase()->update(['digest_queued_at' => $through]);
+                    $sent++;
+                }
 
-        $userIds = $grouped->keys()->all();
+                return $messages->count();
+            });
+        } while ($count === 200);
 
-        /** @var Collection<int, User> $users */
-        $users = User::query()->whereIn('id', $userIds)->get()->keyBy('id');
-
-        foreach ($grouped as $recipientId => $userMessages) {
-            $user = $users->get((int) $recipientId);
-
-            if ($user === null) {
-                continue;
-            }
-
-            $user->notify(new PrivateMessageDigestNotification($userMessages, $frequency));
-        }
-
-        $this->info('Digest notifications dispatched: '.count($grouped));
+        $this->info($sent === 0 ? 'No unread messages found.' : 'Digest notifications dispatched: '.$sent);
 
         return self::SUCCESS;
     }

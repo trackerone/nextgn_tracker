@@ -50,6 +50,8 @@ return Application::configure(basePath: dirname(__DIR__))
         RepositoryServiceProvider::class,
     ])
     ->withSchedule(function (Schedule $schedule): void {
+        $schedule->command('pm:digest daily')->dailyAt('07:00')->withoutOverlapping(60);
+        $schedule->command('pm:digest weekly')->weeklyOn(1, '07:30')->withoutOverlapping(60);
         $schedule->command('hnr:evaluate')->hourly()->withoutOverlapping(60);
         $schedule->command('tracker:prune-ghost-peers')
             ->everyTenMinutes()
