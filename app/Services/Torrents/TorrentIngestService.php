@@ -41,7 +41,9 @@ final class TorrentIngestService
         }
 
         $info = $decoded['info'];
-        $infoHash = Str::upper(sha1($this->bencode->encode($info)));
+        $envelope = $this->bencode->torrentEnvelope($payload);
+        $payload = $envelope['payload'];
+        $infoHash = Str::upper(sha1($envelope['info']));
         $existing = Torrent::query()->where('info_hash', $infoHash)->first();
 
         if ($existing !== null) {
