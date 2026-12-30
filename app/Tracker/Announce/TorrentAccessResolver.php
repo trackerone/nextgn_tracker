@@ -46,7 +46,7 @@ final class TorrentAccessResolver
             return AnnounceResult::failure(__('tracker.banned_torrent'));
         }
 
-        if (! $torrent->isApproved() && ! $this->isStaff($user)) {
+        if ((! $torrent->isApproved() || ! $torrent->is_visible) && ! $this->isStaff($user)) {
             return AnnounceResult::failure(__('tracker.unapproved'));
         }
 

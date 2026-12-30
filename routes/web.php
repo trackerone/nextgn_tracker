@@ -196,6 +196,7 @@ Route::middleware(['auth', 'staff', 'can:view-logs', $adminThrottle])
     });
 
 Route::middleware(['auth', 'role.level:sysop', $adminThrottle])->prefix('sysop')->name('sysop.')->group(function (): void {
+    Route::post('/access', \App\Http\Controllers\Sysop\AccessController::class)->name('access');
     Route::post('/torrents/{torrent:id}/metadata-source', TorrentMetadataSourceController::class)
         ->whereNumber('torrent')->name('torrents.metadata-source');
     Route::get('/hnr', [HnrSettingsController::class, 'edit'])->name('hnr.edit');

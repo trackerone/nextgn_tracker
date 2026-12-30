@@ -9,6 +9,30 @@
         <p class="mt-2 text-sm text-slate-300">Username changes are handled by Admin/Sysop only, on a member's request. Every change requires a reason and is recorded in the audit log.</p>
     </header>
 
+    @if (auth()->user()->isSysop())
+        <form action="{{ route('sysop.access') }}" method="POST" class="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+            @csrf
+            <h2 class="text-lg font-semibold">Access controls</h2>
+            <p class="text-sm text-slate-300">Use the numeric ID. Disabling hides a torrent. Removing a ban does not enable a disabled record.</p>
+            <div class="flex flex-wrap gap-3">
+                <label>Target <select class="bg-slate-800 p-2" name="kind"><option value="user">User</option><option value="torrent">Torrent</option></select></label>
+                <label>ID <input class="w-28 bg-slate-800 p-2" type="number" min="1" name="id" required></label>
+                <label>Action <select name="operation" class="bg-slate-800 p-2" required>
+                    <option value="">Select action</option>
+                    @foreach (['ban', 'unban', 'disable', 'enable'] as $operation)
+                        <option value="{{ $operation }}">{{ ucfirst($operation) }}</option>
+                    @endforeach
+                </select></label>
+            </div>
+            <label class="block">Reason for audit log
+                <input class="block w-full bg-slate-800 p-2" name="reason" maxlength="500" required>
+            </label>
+            <button type="submit" class="rounded bg-indigo-600 px-4 py-2">Apply access change</button>
+            @if (session('access_result')) <p role="status">{{ session('access_result') }}</p> @endif
+            @if ($errors->any()) <p role="alert">{{ $errors->first() }}</p> @endif
+        </form>
+    @endif
+
     <form action="{{ route('admin.users.index') }}" method="GET" class="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <label class="block text-sm font-medium text-slate-200" for="user-lookup">Find a member by ID or email address</label>
         <div class="mt-2 flex flex-col gap-3 sm:flex-row">
