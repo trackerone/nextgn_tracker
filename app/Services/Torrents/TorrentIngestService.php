@@ -40,11 +40,11 @@ final class TorrentIngestService
             throw new InvalidArgumentException('Invalid torrent payload: missing info dictionary.');
         }
 
-        $info = $decoded['info'];
-        if (($info['private'] ?? null) !== 1) {
+        if (($decoded['info']['private'] ?? null) !== 1) {
             throw new InvalidArgumentException('Torrent must have info.private=1.');
         }
 
+        $info = $decoded['info'];
         $infoHash = Str::upper(sha1($this->bencode->encode($info)));
         $existing = Torrent::query()->where('info_hash', $infoHash)->first();
 
