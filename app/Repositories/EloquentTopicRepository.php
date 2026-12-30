@@ -10,10 +10,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class EloquentTopicRepository implements TopicRepositoryInterface
 {
-    public function paginate(int $perPage = 50): LengthAwarePaginator
+    public function paginate(int $perPage = 50, ?int $forumId = null): LengthAwarePaginator
     {
         return Topic::query()
-            ->select(['id', 'user_id', 'slug', 'title', 'is_locked', 'is_pinned', 'created_at', 'updated_at'])
+            ->when($forumId !== null, static fn ($query) => $query->where('forum_id', $forumId))
+            ->select(['id', 'forum_id', 'user_id', 'slug', 'title', 'is_locked', 'is_pinned', 'created_at', 'updated_at'])
             ->with([
                 'author:id,name,role_id,public_slug',
                 'author.role:id,name',

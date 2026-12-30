@@ -292,6 +292,10 @@ Route::middleware(['auth', $moderationThrottle])->prefix('staff')->name('staff.'
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'permission:forum.access', 'throttle:60,1'])->group(function (): void {
+    Route::post('/forums', [TopicController::class, 'storeForum'])->name('forums.store');
+    Route::get('/forums/{forum}', [TopicController::class, 'index'])->name('forums.show');
+    Route::get('/forums/{forum}/topics/create', [TopicController::class, 'create'])->name('forums.topics.create');
+    Route::post('/forums/{forum}/topics', [TopicController::class, 'store'])->name('forums.topics.store');
     Route::get('/topics', [TopicController::class, 'index'])->name('topics.index');
     Route::get('/forum/new-topic', [TopicController::class, 'create'])->name('topics.create');
     Route::get('/topics/{topic:slug}', [TopicController::class, 'show'])->name('topics.show');

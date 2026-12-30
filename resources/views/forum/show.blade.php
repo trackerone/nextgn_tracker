@@ -2,7 +2,7 @@
 @section('title', $topic->title.' — Forum')
 @section('content')
 <div class="min-w-0 space-y-6 break-words">
-    <a href="{{ route('topics.index') }}" class="text-brand">Back to forum</a>
+    <a href="{{ $topic->forum_id ? route('forums.show', $topic->forum_id) : route('topics.index') }}" class="text-brand">Back to forum</a>
     <header class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
         <h1 class="text-3xl font-bold">{{ $topic->title }}</h1>
         <p class="mt-3 text-sm text-slate-400">By {{ $topic->author?->name ?? 'Former member' }} · {{ $topic->is_locked ? 'Locked' : 'Open for replies' }} @if ($topic->is_pinned) · Pinned @endif</p>
