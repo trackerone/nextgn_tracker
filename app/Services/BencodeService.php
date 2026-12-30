@@ -202,4 +202,46 @@ final class BencodeService
             $items[$key] = $this->decodeValue($payload, $offset, $len);
         }
     }
+
+    /**
+     * Copy encoded values verbatim so unknown info extensions retain their exact bytes.
+     *
+     * @return array{payload: string, info: string}
+     */
+    public function torrentEnvelope(string $payload, ?string $announce = null): array
+    {
+        if (! str_starts_with($payload, 'd')) {
+            throw new InvalidArgumentException('Expected a torrent dictionary.');
+        }
+
+        $offset = 1;
+        $length = strlen($payload);
+        $fields = [];
+        while ($offset < $length && $payload[$offset] !== 'e') {
+            $key = $this->decodeString($payload, $offset, $length);
+            if (isset($fields[$key])) {
+                throw new InvalidArgumentException('Duplicate torrent field.');
+            }
+            $start = $offset;
+            $this->decodeValue($payload, $offset, $length);
+            $fields[$key] = substr($payload, $start, $offset - $start);
+        }
+        if ($offset !== $length - 1 || ! isset($fields['info'])) {
+            throw new InvalidArgumentException('Invalid torrent dictionary.');
+        }
+
+        unset($fields['comment'], $fields['url-list'], $fields['httpseeds'], $fields['nodes']);
+        if ($announce !== null) {
+            $fields['announce'] = $this->encode($announce);
+            unset($fields['announce-list']);
+        }
+
+        ksort($fields, SORT_STRING);
+        $result = 'd';
+        foreach ($fields as $key => $value) {
+            $result .= $this->encode((string) $key).$value;
+        }
+
+        return ['payload' => $result.'e', 'info' => $fields['info']];
+    }
 }

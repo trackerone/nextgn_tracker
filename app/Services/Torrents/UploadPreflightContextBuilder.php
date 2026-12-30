@@ -143,7 +143,7 @@ final class UploadPreflightContextBuilder implements UploadPreflightContextBuild
             ];
         }
 
-        $infoHash = Str::upper(sha1($this->bencode->encode($info)));
+        $infoHash = Str::upper(sha1($this->bencode->torrentEnvelope($torrentPayload)['info']));
         $existingTorrent = Torrent::query()
             ->select(['id'])
             ->where('info_hash', $infoHash)

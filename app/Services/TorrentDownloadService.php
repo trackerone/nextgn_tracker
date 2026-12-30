@@ -42,16 +42,11 @@ class TorrentDownloadService
         }
 
         $payload = $disk->get($relativePath);
-        $decoded = $this->bencode->decode($payload);
-
-        if (! is_array($decoded)) {
+        if ($payload === null) {
             throw new RuntimeException('Invalid torrent payload.');
         }
 
-        $decoded['announce'] = $this->announceUrlForUser($user);
-        unset($decoded['announce-list']);
-
-        return $this->bencode->encode($decoded);
+        return $this->bencode->torrentEnvelope($payload, $this->announceUrlForUser($user))['payload'];
     }
 
     private function announceUrlForUser(User $user): string
