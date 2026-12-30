@@ -256,6 +256,54 @@ class AnnounceTest extends TestCase
         );
     }
 
+    public static function leechSessions(): array
+    {
+        return [
+            'missing event' => ['new', false],
+            'seeder switches to leech' => ['seed', false],
+            'expired download' => ['expired', false],
+            'ongoing download' => ['active', true],
+            'repeated started' => ['restart', true],
+            'freeleech' => ['free', true],
+            'staff' => ['staff', true],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('leechSessions')]
+    public function test_low_ratio_session_boundary(string $scenario, bool $allowed): void
+    {
+        $user = User::factory()->create(['role' => $scenario === 'staff' ? User::ROLE_MODERATOR : User::ROLE_USER]);
+        [$torrent, $hash] = $this->createTorrentWithInfoHashHex('session-boundary', [
+            'is_freeleech' => $scenario === 'free',
+        ]);
+        UserStat::query()->create(['user_id' => $user->id, 'uploaded_bytes' => 10, 'downloaded_bytes' => 1000]);
+        $this->setAnnounceRatioPolicy(0.5, true, true, false);
+
+        if (in_array($scenario, ['seed', 'expired', 'active', 'restart'], true)) {
+            $torrent->peers()->create([
+                'user_id' => $user->id,
+                'peer_id' => hex2bin($this->makePeerIdHex('default-peer')),
+                'ip' => '127.0.0.1',
+                'port' => 6881,
+                'uploaded' => 0,
+                'downloaded' => 0,
+                'left' => $scenario === 'seed' ? 0 : 110,
+                'is_seeder' => $scenario === 'seed',
+                'last_announce_at' => $scenario === 'expired' ? now()->subDay() : now()->subMinutes(2),
+            ]);
+        }
+
+        $before = $torrent->peers()->first()?->getAttributes();
+        $response = $this->announce($user, $hash, $scenario === 'restart' ? ['event' => 'started'] : [])->assertOk();
+        if ($allowed) {
+            $response->assertDontSee('failure reason', false);
+            $this->assertSame(100, $torrent->peers()->sole()->left);
+        } else {
+            $response->assertSee(__('tracker.ratio_too_low'), false);
+            $this->assertSame($before, $torrent->peers()->first()?->getAttributes());
+        }
+    }
+
     public function test_low_ratio_user_blocked_on_started_event(): void
     {
         $user = User::factory()->create();
