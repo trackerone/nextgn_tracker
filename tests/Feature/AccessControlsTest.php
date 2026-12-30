@@ -53,6 +53,17 @@ final class AccessControlsTest extends TestCase
         $this->assertTrue($user->refresh()->isDisabled());
     }
 
+    public function test_hidden_torrent_refuses_new_member_announces(): void
+    {
+        $torrent = Torrent::factory()->create(['is_visible' => false]);
+        $user = User::factory()->create();
+        $this->get('/announce/'.$user->ensurePasskey().'?'.http_build_query([
+            'info_hash' => $torrent->info_hash, 'peer_id' => sha1('hidden'), 'port' => 6881,
+            'uploaded' => 0, 'downloaded' => 0, 'left' => 0,
+        ]))->assertSee('failure reason', false);
+        $this->assertSame(0, $torrent->peers()->count());
+    }
+
     public function test_torrent_can_be_disabled_and_banned_independently(): void
     {
         $torrent = Torrent::factory()->create();
