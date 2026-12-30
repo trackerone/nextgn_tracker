@@ -33,7 +33,7 @@ final class TorrentAccessResolver
             return AnnounceResult::failure(__('tracker.invalid_hash'));
         }
 
-        if ($torrent->isBanned() && ! $this->isStaff($user)) {
+        if ($torrent->isBanned() && ! $user->isStaff()) {
             $this->securityLogger->log(
                 request: $request,
                 user: $user,
@@ -46,7 +46,7 @@ final class TorrentAccessResolver
             return AnnounceResult::failure(__('tracker.banned_torrent'));
         }
 
-        if ((! $torrent->isApproved() || ! $torrent->is_visible) && ! $this->isStaff($user)) {
+        if ((! $torrent->isApproved() || ! $torrent->is_visible) && ! $user->isStaff()) {
             return AnnounceResult::failure(__('tracker.unapproved'));
         }
 
@@ -55,24 +55,10 @@ final class TorrentAccessResolver
 
     public function canAccess(User $user, Torrent $torrent): bool
     {
-        if ($this->isStaff($user)) {
+        if ($user->isStaff()) {
             return true;
         }
 
         return ! $torrent->isBanned() && $torrent->isApproved();
-    }
-
-    private function isStaff(User $user): bool
-    {
-        return $user->isStaff()
-            || in_array((string) ($user->role ?? ''), [
-                'moderator',
-                'admin',
-                'sysop',
-                'mod1',
-                'mod2',
-                'admin1',
-                'admin2',
-            ], true);
     }
 }

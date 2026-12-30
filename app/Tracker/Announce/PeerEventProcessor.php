@@ -51,18 +51,8 @@ final class PeerEventProcessor
             return AnnounceResult::failure(__('tracker.hnr_restricted'));
         }
 
-        // Existing torrents may continue to seed/stop even when their ratio falls.
-        // New leech starts obey the same Sysop-configured policy as .torrent downloads.
-        if ($data->event === 'started' && $data->left > 0 && ! $user->isStaff() && ! $hnrRecovery) {
-            $eligibility = $this->downloadEligibility->checkRatio($user, $torrent);
-
-            if (! $eligibility['allowed']) {
-                return AnnounceResult::failure(__('tracker.ratio_too_low'));
-            }
-        }
-
         $ip = (string) ($data->ip ?? $request->ip() ?? '0.0.0.0');
-        $process = function () use ($request, $user, $torrent, $data, $peerId, $ip): array {
+        $process = function () use ($request, $user, $torrent, $data, $peerId, $ip, $hnrRecovery): array {
             // Serialize initial announces on a row that exists even before the peer does.
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail(['id']);
             $cutoff = now()->subMinutes(max(1, $this->settings->ghostTimeout()));
@@ -82,7 +72,14 @@ final class PeerEventProcessor
                 ->lockForUpdate()
                 ->get();
             $oldPeer = $slots->first(static fn (Peer $peer): bool => $peer->peer_id === $peerId);
-            if ($data->event !== 'stopped' && ! $oldPeer?->last_announce_at?->gt($cutoff)) {
+            $live = $oldPeer?->last_announce_at?->gt($cutoff) === true;
+            if ($data->event !== 'stopped' && $data->left > 0 && (! $live || $oldPeer->is_seeder)
+                && ! $user->isStaff() && ! $hnrRecovery
+                && ! $this->downloadEligibility->checkRatio($user, $torrent)['allowed']) {
+                return ['ratio_denied' => true];
+            }
+
+            if ($data->event !== 'stopped' && ! $live) {
                 if ($slots->count() - (int) ($oldPeer !== null) >= 4) {
                     return ['peer_limit' => true];
                 }
@@ -143,6 +140,10 @@ final class PeerEventProcessor
 
             // Re-read the winner and recompute credit after a full rollback.
             $result = DB::transaction($process);
+        }
+
+        if (isset($result['ratio_denied'])) {
+            return AnnounceResult::failure(__('tracker.ratio_too_low'));
         }
 
         if (isset($result['peer_limit'])) {

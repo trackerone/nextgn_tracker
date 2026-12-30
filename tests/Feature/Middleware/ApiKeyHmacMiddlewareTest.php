@@ -14,6 +14,27 @@ class ApiKeyHmacMiddlewareTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_legacy_keys_are_disabled_by_default(): void
+    {
+        $this->assertFalse(config('security.api.allow_legacy_keys'));
+    }
+
+    public function test_query_is_bound_to_the_exact_request_target(): void
+    {
+        $key = ApiKey::generateKey();
+        ApiKey::factory()->withPlainKey($key)->for(User::factory())->create();
+        $timestamp = (string) now()->getTimestamp();
+        $target = '/api/user?b=1&a=x%20y&a=z';
+
+        foreach (['/api/user', '/api/user?b=2&a=x%20y&a=z', '/api/user?a=x%20y&a=z&b=1', '/api/user?b=1&a=x+y&a=z'] as $signed) {
+            $this->withHeaders($this->signedHeaders($key, $timestamp, target: $signed))
+                ->getJson($target)->assertUnauthorized();
+        }
+
+        $this->withHeaders($this->signedHeaders($key, $timestamp, target: $target))
+            ->getJson($target)->assertOk();
+    }
+
     public function test_signed_request_allows_access(): void
     {
         $plainKey = ApiKey::generateKey();
@@ -60,7 +81,7 @@ class ApiKeyHmacMiddlewareTest extends TestCase
 
     public function test_legacy_global_hmac_signature_format_still_allows_access(): void
     {
-        config(['security.api.hmac_secret' => 'test-secret']);
+        config(['security.api.hmac_secret' => 'test-secret', 'security.api.allow_legacy_keys' => true]);
 
         $plainKey = $this->legacyStructuredKey();
         ApiKey::factory()->withPlainKey($plainKey)->for(User::factory())->create();
@@ -110,7 +131,7 @@ class ApiKeyHmacMiddlewareTest extends TestCase
 
     public function test_legacy_plaintext_key_is_upgraded_on_first_successful_use(): void
     {
-        config(['security.api.hmac_secret' => 'test-secret']);
+        config(['security.api.hmac_secret' => 'test-secret', 'security.api.allow_legacy_keys' => true]);
 
         $plainKey = bin2hex(random_bytes(32));
         $apiKey = ApiKey::factory()->legacyPlaintext($plainKey)->for(User::factory())->create();
@@ -149,7 +170,7 @@ class ApiKeyHmacMiddlewareTest extends TestCase
     {
         Log::spy();
         Log::shouldReceive('channel')->with('security')->andReturnSelf();
-        config(['security.api.hmac_secret' => 'test-secret']);
+        config(['security.api.hmac_secret' => 'test-secret', 'security.api.allow_legacy_keys' => true]);
 
         $plainKey = bin2hex(random_bytes(32));
         $apiKey = ApiKey::factory()->legacyPlaintext($plainKey)->for(User::factory())->create();
@@ -355,10 +376,10 @@ class ApiKeyHmacMiddlewareTest extends TestCase
     /**
      * @return array<string, string>
      */
-    private function signedHeaders(string $plainKey, string $timestamp, ?string $secret = null, ?string $nonce = null): array
+    private function signedHeaders(string $plainKey, string $timestamp, ?string $secret = null, ?string $nonce = null, string $target = '/api/user'): array
     {
         $nonce ??= bin2hex(random_bytes(12));
-        $canonical = implode("\n", ['GET', '/api/user', $timestamp, $nonce, '']);
+        $canonical = implode("\n", ['GET', $target, $timestamp, $nonce, '']);
         $signingSecret = $secret ?? ApiKey::hmacSigningSecretForPlaintext($plainKey);
 
         $this->assertIsString($signingSecret);

@@ -213,6 +213,17 @@ class AnnounceTest extends TestCase
         ]);
     }
 
+    public function test_tracker_staff_access_matches_user_for_all_former_aliases(): void
+    {
+        [$torrent] = $this->createTorrentWithInfoHashHex('staff-access', ['is_banned' => true]);
+        $resolver = app(\App\Tracker\Announce\TorrentAccessResolver::class);
+        foreach (['moderator', 'admin', 'sysop', 'mod1', 'mod2', 'admin1', 'admin2', 'user', 'uploader'] as $role) {
+            $user = User::factory()->make(['role' => $role, 'is_staff' => false, 'role_id' => null]);
+            $this->assertSame(! in_array($role, ['user', 'uploader'], true), $user->isStaff(), $role);
+            $this->assertSame($user->isStaff(), $resolver->canAccess($user, $torrent), $role);
+        }
+    }
+
     public function test_banned_torrent_returns_failure(): void
     {
         $user = User::factory()->create([
@@ -254,6 +265,54 @@ class AnnounceTest extends TestCase
             'Torrent is not approved yet',
             (string) $response->getContent()
         );
+    }
+
+    public static function leechSessions(): array
+    {
+        return [
+            'missing event' => ['new', false],
+            'seeder switches to leech' => ['seed', false],
+            'expired download' => ['expired', false],
+            'ongoing download' => ['active', true],
+            'repeated started' => ['restart', true],
+            'freeleech' => ['free', true],
+            'staff' => ['staff', true],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('leechSessions')]
+    public function test_low_ratio_session_boundary(string $scenario, bool $allowed): void
+    {
+        $user = User::factory()->create(['role' => $scenario === 'staff' ? User::ROLE_MODERATOR : User::ROLE_USER]);
+        [$torrent, $hash] = $this->createTorrentWithInfoHashHex('session-boundary', [
+            'is_freeleech' => $scenario === 'free',
+        ]);
+        UserStat::query()->create(['user_id' => $user->id, 'uploaded_bytes' => 10, 'downloaded_bytes' => 1000]);
+        $this->setAnnounceRatioPolicy(0.5, true, true, false);
+
+        if (in_array($scenario, ['seed', 'expired', 'active', 'restart'], true)) {
+            $torrent->peers()->create([
+                'user_id' => $user->id,
+                'peer_id' => hex2bin($this->makePeerIdHex('default-peer')),
+                'ip' => '127.0.0.1',
+                'port' => 6881,
+                'uploaded' => 0,
+                'downloaded' => 0,
+                'left' => $scenario === 'seed' ? 0 : 110,
+                'is_seeder' => $scenario === 'seed',
+                'last_announce_at' => $scenario === 'expired' ? now()->subDay() : now()->subMinutes(2),
+            ]);
+        }
+
+        $before = $torrent->peers()->first()?->getAttributes();
+        $response = $this->announce($user, $hash, $scenario === 'restart' ? ['event' => 'started'] : [])->assertOk();
+        if ($allowed) {
+            $response->assertDontSee('failure reason', false);
+            $this->assertSame(100, $torrent->peers()->sole()->left);
+        } else {
+            $response->assertSee(__('tracker.ratio_too_low'), false);
+            $this->assertSame($before, $torrent->peers()->first()?->getAttributes());
+        }
     }
 
     public function test_low_ratio_user_blocked_on_started_event(): void
