@@ -206,7 +206,7 @@ final class BencodeService
                 $offset++; // consume dict terminator
 
                 // PHP collapses numeric string keys to integers and treats [] as a list.
-                if ($items === [] || array_any(array_keys($items), 'is_int')) {
+                if ($items === [] || array_any(array_keys($items), static fn ($key): bool => is_int($key))) {
                     return new BencodeDictionary($items);
                 }
 
