@@ -183,6 +183,7 @@ final class SysopCategoryManagementTest extends TestCase
             'info' => [
                 'name' => 'Artist.Track.mp3',
                 'length' => 2000,
+                'private' => 1,
                 'piece length' => 16384,
                 'pieces' => str_repeat('a', 20),
             ],
@@ -266,7 +267,7 @@ final class SysopCategoryManagementTest extends TestCase
     {
         $payload = app(\App\Services\BencodeService::class)->encode([
             'announce' => 'https://tracker.invalid/announce',
-            'info' => ['name' => 'A.2026.ebook', 'length' => 2000, 'piece length' => 16384, 'pieces' => str_repeat('a', 20)],
+            'info' => ['name' => 'A.2026.ebook', 'length' => 2000, 'private' => 1, 'piece length' => 16384, 'pieces' => str_repeat('a', 20)],
         ]);
 
         return UploadedFile::fake()->createWithContent('a.torrent', $payload, 'application/x-bittorrent');

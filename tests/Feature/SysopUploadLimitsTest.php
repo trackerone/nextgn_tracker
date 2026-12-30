@@ -202,6 +202,7 @@ final class SysopUploadLimitsTest extends TestCase
             'info' => [
                 'name' => 'Test Upload',
                 'length' => 4096,
+                'private' => 1,
                 'piece length' => 16384,
                 'pieces' => str_repeat('A', 20),
             ],
