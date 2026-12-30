@@ -77,6 +77,13 @@ $moderationThrottle = sprintf(
 */
 Route::get('/', static fn () => redirect('/login'));
 
+Route::middleware('guest')->controller(\App\Http\Controllers\Auth\PasswordRecoveryController::class)->group(function (): void {
+    Route::get('/forgot-password', 'form')->name('password.request');
+    Route::post('/forgot-password', 'send')->middleware('throttle:'.config('security.rate_limits.password_reset', '3,60'))->name('password.email');
+    Route::get('/reset-password/{token}', 'form')->name('password.reset');
+    Route::post('/reset-password', 'reset')->middleware('throttle:10,1,password-reset')->name('password.update');
+});
+
 Route::get('/login', [LoginController::class, 'show'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
 Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
