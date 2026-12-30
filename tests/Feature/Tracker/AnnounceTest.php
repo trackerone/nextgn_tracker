@@ -213,6 +213,17 @@ class AnnounceTest extends TestCase
         ]);
     }
 
+    public function test_tracker_staff_access_matches_user_for_all_former_aliases(): void
+    {
+        [$torrent] = $this->createTorrentWithInfoHashHex('staff-access', ['is_banned' => true]);
+        $resolver = app(\App\Tracker\Announce\TorrentAccessResolver::class);
+        foreach (['moderator', 'admin', 'sysop', 'mod1', 'mod2', 'admin1', 'admin2', 'user', 'uploader'] as $role) {
+            $user = User::factory()->make(['role' => $role, 'is_staff' => false, 'role_id' => null]);
+            $this->assertSame(! in_array($role, ['user', 'uploader'], true), $user->isStaff(), $role);
+            $this->assertSame($user->isStaff(), $resolver->canAccess($user, $torrent), $role);
+        }
+    }
+
     public function test_banned_torrent_returns_failure(): void
     {
         $user = User::factory()->create([
