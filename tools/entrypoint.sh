@@ -40,6 +40,13 @@ if [ "$APP_ENV" = "production" ]; then
     exit 1
   fi
 
+  QUEUE_CONNECTION="${QUEUE_CONNECTION:-database}"
+  if [ "$QUEUE_CONNECTION" = "sync" ]; then
+    echo "Production requires asynchronous jobs. Using the database queue instead of sync." >&2
+    QUEUE_CONNECTION=database
+  fi
+  export QUEUE_CONNECTION
+
   require_env APP_KEY
   require_env DB_CONNECTION
 
@@ -79,6 +86,7 @@ export PORT
 
 case "${NEXTGN_PROCESS:-web}" in
   web) exec frankenphp run --config /app/deploy/frankenphp/Caddyfile ;;
+  worker) exec php artisan queue:work --sleep=3 --tries=3 --timeout=60 ;;
   scheduler) exec php artisan schedule:work ;;
-  *) echo "Unsupported NEXTGN_PROCESS (expected web or scheduler)." >&2; exit 1 ;;
+  *) echo "Unsupported NEXTGN_PROCESS (expected web, worker or scheduler)." >&2; exit 1 ;;
 esac

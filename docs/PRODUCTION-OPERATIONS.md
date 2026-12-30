@@ -26,6 +26,8 @@ APP_URL=https://your-domain.example
 TRACKER_ANNOUNCE_URL=https://your-domain.example/announce/%s
 TRUSTED_PROXIES=127.0.0.1,::1,172.16.0.0/12
 NEXTGN_PRODUCTION_HARDENING=true
+QUEUE_CONNECTION=database
+DB_QUEUE_RETRY_AFTER=90
 ```
 
 Set database/cache/queue/session values for your environment before boot.
@@ -72,13 +74,13 @@ Run the web, queue, and scheduler as separate processes/services. The production
 
 ```bash
 sh /app/tools/entrypoint.sh
-php artisan queue:work --tries=3 --timeout=90
+php artisan queue:work --sleep=3 --tries=3 --timeout=60
 php artisan schedule:run
 ```
 
 - The web process must not use PHP's built-in development server in production.
 - FrankenPHP worker mode is intentionally not enabled in this slice; evaluate it later only after compatibility and load testing.
-- Queue workers: restart after each deploy with `php artisan queue:restart`.
+- Queue workers: restart after each deploy with `php artisan queue:restart`. Start a dedicated replica of the same image with `NEXTGN_PROCESS=worker`. Configure automatic restarts and allow running jobs to finish during shutdown. Use `QUEUE_CONNECTION=database` on web, worker, scheduler and release jobs, with the same database. Apply migrations for `jobs` and `failed_jobs` before enabling producers. The production entrypoint defaults to database and replaces an explicit `sync` with database and a warning. A missing worker leaves jobs waiting. Monitor queue depth and `php artisan queue:failed`. Keep `DB_QUEUE_RETRY_AFTER` above the worker timeout of 60 seconds.
 - Run exactly one scheduler. In Docker, start a separate replica of the web image with the same environment and storage, set `NEXTGN_PROCESS=scheduler` and use the default entrypoint. This runs `php artisan schedule:work`. Keep the web service on `NEXTGN_PROCESS=web` (default). Restart the scheduler on deployment and check the `scheduler.tick` heartbeat. If cron already runs `schedule:run` every minute, keep cron and omit the scheduler replica.
 - Ghost peers: `tracker:prune-ghost-peers` runs every ten minutes and removes peers whose last announce is at least `TRACKER_GHOST_TIMEOUT_MINUTES` old (default `45`). Use `php artisan tracker:prune-ghost-peers --dry-run` to inspect the current cleanup set without changing data.
 
