@@ -71,6 +71,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'session_generation',
         'passkey',
         'rss_token',
         'two_factor_secret',
@@ -95,6 +96,12 @@ class User extends Authenticatable implements MustVerifyEmail
 
     protected static function booted(): void
     {
+        static::updating(static function (User $user): void {
+            if ($user->isDirty('password')) {
+                $user->setAttribute('session_generation', bin2hex(random_bytes(16)));
+            }
+        });
+
         static::creating(function (User $user): void {
             $attributes = $user->getAttributes();
 

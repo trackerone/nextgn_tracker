@@ -21,6 +21,16 @@ final class ActiveUserMiddleware
         }
 
         if ($user instanceof User) {
+            if ($request->hasSession() && $request->session()->get('auth.session_generation') !== $user->getAttribute('session_generation')) {
+                Auth::guard('web')->logoutCurrentDevice();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return $request->expectsJson()
+                    ? response()->json(['message' => 'Unauthenticated.'], 401)
+                    : redirect()->route('login');
+            }
+
             $isBanned = $user->isBanned();
             $isDisabled = $user->isDisabled();
         } else {

@@ -73,6 +73,9 @@ final class AccountController extends Controller
             $user->setRememberToken(Str::random(60));
         }
         $user->save();
+        if ($user->wasChanged('password')) {
+            $request->session()->put('auth.session_generation', $user->getAttribute('session_generation'));
+        }
         $audit->log('user.account_updated', $user, ['password_changed' => ! empty($data['password'])]);
         $request->session()->regenerate();
 

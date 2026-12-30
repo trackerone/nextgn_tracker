@@ -27,6 +27,10 @@ class AuthEventSubscriber
     {
         $user = $this->resolveUser($event->user);
 
+        if ($user instanceof User && request()->hasSession()) {
+            request()->session()->put('auth.session_generation', $user->getAttribute('session_generation'));
+        }
+
         SecurityAuditLog::log($user, 'auth.login.success', [
             'ip' => request()->ip(),
         ]);
