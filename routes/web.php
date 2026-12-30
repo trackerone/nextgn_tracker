@@ -154,6 +154,7 @@ Route::get('/rss/{token}/download/{torrent}', RssTorrentDownloadController::clas
     ->where(['token' => '[A-Za-z0-9]+', 'torrent' => '[0-9]+'])
     ->name('rss.torrents.download');
 Route::get('/users/{user:public_slug}', [UserProfileController::class, 'show'])
+    ->middleware('auth')
     ->where('user', '(?![0-9]+$)[A-Za-z0-9][A-Za-z0-9_-]*')
     ->name('users.show');
 

@@ -32,7 +32,8 @@ final class UserProfileSlugRoutingTest extends TestCase
             'public_slug' => 'trackerone',
         ]);
 
-        $this->get('/users/trackerone')
+        $this->get('/users/trackerone')->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create())->get('/users/trackerone')
             ->assertOk()
             ->assertSee('trackerone')
             ->assertDontSee('/users/'.$user->id, false)
