@@ -8,7 +8,6 @@ use App\Http\Resources\Support\TorrentMetadataView;
 use App\Models\Torrent;
 use App\Models\User;
 use App\Services\PermissionService;
-use App\Services\Torrents\DownloadEligibilityService;
 use App\Services\Tracker\DownloadEligibilityPolicy;
 use DOMDocument;
 use DOMElement;
@@ -23,7 +22,6 @@ final class TorrentRssFeedBuilder
     private const MAX_SCAN_BUDGET = 2000;
 
     public function __construct(
-        private readonly DownloadEligibilityService $visibilityEligibility,
         private readonly DownloadEligibilityPolicy $ratioEligibility,
         private readonly TorrentRssFilterMatcher $filterMatcher,
     ) {}
@@ -69,7 +67,9 @@ final class TorrentRssFeedBuilder
         $page = 1;
         $scanned = 0;
         $scanBudget = min(self::MAX_SCAN_BUDGET, max(100, (int) config('rss.scan_budget', self::MAX_SCAN_BUDGET)));
+        // candidateQuery already applies Torrent::visible(), including approval and bans.
         $candidates = $this->candidateQuery($filters);
+        $this->ratioEligibility->constrainFeed($user, $candidates);
 
         do {
             $take = min(self::BATCH_SIZE, $scanBudget - $scanned);
@@ -86,7 +86,7 @@ final class TorrentRssFeedBuilder
             $scanned += $torrents->count();
 
             foreach ($torrents as $torrent) {
-                if ($this->matchesFilters($torrent, $filters) === false || $this->canDownload($user, $torrent) === false) {
+                if ($this->matchesFilters($torrent, $filters) === false) {
                     continue;
                 }
 
@@ -152,12 +152,6 @@ final class TorrentRssFeedBuilder
     private function matchesFilters(Torrent $torrent, array $filters): bool
     {
         return $this->filterMatcher->matches($torrent, $filters);
-    }
-
-    private function canDownload(User $user, Torrent $torrent): bool
-    {
-        return $this->visibilityEligibility->canDownload($user, $torrent)
-            && $this->ratioEligibility->check($user, $torrent)['allowed'];
     }
 
     private function appendItem(DOMDocument $document, DOMElement $channel, Torrent $torrent, User $user): void
