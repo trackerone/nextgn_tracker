@@ -281,6 +281,19 @@ class AppServiceProvider extends ServiceProvider
 
     private function registerTorrentRateLimiters(): void
     {
+        foreach (['announce', 'scrape'] as $endpoint) {
+            RateLimiter::for('tracker-'.$endpoint, static function (Request $request) use ($endpoint): Limit {
+                return Limit::perMinute(max(1, (int) config('tracker.'.$endpoint.'_per_minute')))
+                    ->by($endpoint.':'.$request->ip())
+                    ->response(static function (Request $request, array $headers) {
+                        return response('d14:failure reason17:Too many requestse', 429, $headers + [
+                            'Content-Type' => 'text/plain',
+                            'Cache-Control' => 'no-store',
+                        ]);
+                    });
+            });
+        }
+
         // Live Browse requests need their own allowance, independent of API and
         // generic web throttles. The 400 ms debounce permits up to 150/minute.
         RateLimiter::for('torrent-browse-web', function (Request $request): Limit {
