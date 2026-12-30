@@ -14,6 +14,21 @@ final class AccessControlsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_console_requires_a_real_active_sysop_and_audits_the_action(): void
+    {
+        config(['security.admin_two_factor.required' => false]);
+        $actor = User::factory()->create(['role' => User::ROLE_SYSOP]);
+        $member = User::factory()->create();
+        $arguments = ['kind' => 'user', 'id' => $member->id, 'operation' => 'disable', '--reason' => 'Console moderation'];
+        $this->artisan('tracker:access', $arguments)
+            ->expectsQuestion('Sysop email', $member->email)->expectsQuestion('Password', 'password')->assertFailed();
+        $this->assertFalse($member->refresh()->isDisabled());
+        $this->artisan('tracker:access', $arguments)
+            ->expectsQuestion('Sysop email', $actor->email)->expectsQuestion('Password', 'password')->assertSuccessful();
+        $this->assertTrue($member->refresh()->isDisabled());
+        $this->assertDatabaseHas('audit_logs', ['user_id' => $actor->id, 'action' => 'access.user.disable']);
+    }
+
     public function test_sysop_can_ban_a_member_and_all_access_paths_close(): void
     {
         $sysop = User::factory()->create(['role' => User::ROLE_SYSOP]);
