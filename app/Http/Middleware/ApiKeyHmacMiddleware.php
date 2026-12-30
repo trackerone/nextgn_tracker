@@ -75,54 +75,17 @@ final class ApiKeyHmacMiddleware
 
         $method = strtoupper($request->getMethod());
 
-        // Path variants (we accept several canonicalizations)
-        $pathInfo = (string) $request->getPathInfo(); // often "/api/user"
-        $pathFromHelper = '/'.ltrim((string) $request->path(), '/'); // "/api/user" (from "api/user")
-
-        // Sometimes prefixes can be stripped in some server setups:
-        $pathInfoStripped = preg_replace('#^/api/#', '/', $pathInfo);
-        $pathHelperStripped = preg_replace('#^/api/#', '/', $pathFromHelper);
-
-        $paths = array_values(array_unique(array_filter(
-            [
-                $pathInfo,
-                $pathFromHelper,
-                is_string($pathInfoStripped) ? $pathInfoStripped : '',
-                is_string($pathHelperStripped) ? $pathHelperStripped : '',
-            ],
-            static fn (string $p): bool => $p !== ''
-        )));
-
-        // Body canonicalization:
-        // Test signs GET with empty body, so enforce empty body for GET regardless of getContent().
+        // Preserve the wire query, including repeated keys, ordering and escaping.
+        $target = $request->getRequestUri();
         $body = $method === 'GET' ? '' : (string) $request->getContent();
-
-        $requireNonce = $this->enforceNonce();
-
-        // Canonical payload format (nonce rollout aware):
-        // METHOD \n PATH \n TIMESTAMP \n NONCE \n BODY
-        // Legacy format without nonce is allowed only when enforcement is disabled.
-        $candidates = [];
-        foreach ($paths as $path) {
-            if ($requireNonce === false) {
-                $candidates[] = implode("\n", [$method, $path, $timestamp, $body]);
-            }
-
-            if ($nonce !== '') {
-                $candidates[] = implode("\n", [$method, $path, $timestamp, $nonce, $body]);
-            }
+        $fields = [$method, $target, $timestamp];
+        if ($nonce !== '') {
+            $fields[] = $nonce;
         }
+        $fields[] = $body;
+        $expected = hash_hmac('sha256', implode("\n", $fields), $secret);
 
-        $ok = false;
-        foreach ($candidates as $payload) {
-            $expected = hash_hmac('sha256', $payload, $secret);
-            if (hash_equals($expected, $signature)) {
-                $ok = true;
-                break;
-            }
-        }
-
-        if ($ok === false) {
+        if (! hash_equals($expected, $signature)) {
             $this->logSecurityEvent('api_hmac_invalid_signature', 'API HMAC signature validation failed.', [
                 'api_key_id' => $apiKey->getKey(),
                 'key_prefix' => $apiKey->key_prefix,

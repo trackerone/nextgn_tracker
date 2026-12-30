@@ -14,6 +14,22 @@ class ApiKeyHmacMiddlewareTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_query_is_bound_to_the_exact_request_target(): void
+    {
+        $key = ApiKey::generateKey();
+        ApiKey::factory()->withPlainKey($key)->for(User::factory())->create();
+        $timestamp = (string) now()->getTimestamp();
+        $target = '/api/user?b=1&a=x%20y&a=z';
+
+        foreach (['/api/user', '/api/user?b=2&a=x%20y&a=z', '/api/user?a=x%20y&a=z&b=1', '/api/user?b=1&a=x+y&a=z'] as $signed) {
+            $this->withHeaders($this->signedHeaders($key, $timestamp, target: $signed))
+                ->getJson($target)->assertUnauthorized();
+        }
+
+        $this->withHeaders($this->signedHeaders($key, $timestamp, target: $target))
+            ->getJson($target)->assertOk();
+    }
+
     public function test_signed_request_allows_access(): void
     {
         $plainKey = ApiKey::generateKey();
@@ -355,10 +371,10 @@ class ApiKeyHmacMiddlewareTest extends TestCase
     /**
      * @return array<string, string>
      */
-    private function signedHeaders(string $plainKey, string $timestamp, ?string $secret = null, ?string $nonce = null): array
+    private function signedHeaders(string $plainKey, string $timestamp, ?string $secret = null, ?string $nonce = null, string $target = '/api/user'): array
     {
         $nonce ??= bin2hex(random_bytes(12));
-        $canonical = implode("\n", ['GET', '/api/user', $timestamp, $nonce, '']);
+        $canonical = implode("\n", ['GET', $target, $timestamp, $nonce, '']);
         $signingSecret = $secret ?? ApiKey::hmacSigningSecretForPlaintext($plainKey);
 
         $this->assertIsString($signingSecret);
