@@ -10,6 +10,9 @@ use function Pest\Laravel\artisan;
 
 beforeEach(function (): void {
     config()->set('app.env', 'production');
+    config()->set('mail.default', 'smtp');
+    config()->set('mail.from.address', 'sender@example.org');
+    config()->set('mail.mailers.smtp.host', 'smtp.example.org');
     config()->set('app.debug', false);
     config()->set('security.production_hardening_enabled', true);
     config()->set('security.api.require_nonce', true);

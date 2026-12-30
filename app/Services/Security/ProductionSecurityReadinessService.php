@@ -15,7 +15,38 @@ final class ProductionSecurityReadinessService
     {
         $legacyPlaintextKeys = ApiKey::countLegacyPlaintextKeys();
 
+        $sender = (string) config('mail.from.address');
+        $host = trim((string) config('mail.mailers.smtp.host'));
+        $port = filter_var(config('mail.mailers.smtp.port'), FILTER_VALIDATE_INT);
+        $url = config('mail.mailers.smtp.url');
+        $credentials = filled(config('mail.mailers.smtp.username')) === filled(config('mail.mailers.smtp.password'));
+        if (filled($url)) {
+            $parts = parse_url((string) $url);
+            $host = $parts['host'] ?? '';
+            $port = $parts['port'] ?? 587;
+            $credentials = in_array($parts['scheme'] ?? '', ['smtp', 'smtps'], true)
+                && filled($parts['user'] ?? null) === filled($parts['pass'] ?? null);
+        }
+
         $checks = [
+            $this->check(
+                label: 'Production mail uses SMTP',
+                passed: config('mail.default') === 'smtp' && config('mail.mailers.smtp.transport') === 'smtp',
+                details: 'Set MAIL_MAILER=smtp. Log and array transports cannot deliver email.'
+            ),
+            $this->check(
+                label: 'SMTP endpoint and credentials are configured',
+                passed: $host !== '' && (filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false
+                    || filter_var($host, FILTER_VALIDATE_IP) !== false)
+                    && $port !== false && $port > 0 && $port <= 65535 && $credentials,
+                details: 'Check MAIL_HOST, MAIL_PORT and credential pairing, or set a valid MAIL_URL.'
+            ),
+            $this->check(
+                label: 'Mail sender is configured',
+                passed: filter_var($sender, FILTER_VALIDATE_EMAIL) !== false
+                    && ! str_ends_with(strtolower($sender), '.invalid') && filled(config('mail.from.name')),
+                details: 'Set MAIL_FROM_ADDRESS and MAIL_FROM_NAME to a valid sender.'
+            ),
             $this->check(
                 label: 'Production hardening toggle is enabled',
                 passed: (bool) config('security.production_hardening_enabled', false),
