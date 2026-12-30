@@ -19,6 +19,9 @@ final class DigestDeliveryTest extends TestCase
 
     public function test_both_frequencies_are_registered_once_in_the_running_application(): void
     {
+        // Bootstrap Artisan's starting callbacks, as the production scheduler does.
+        $this->artisan('schedule:list')->expectsOutputToContain('pm:digest daily')
+            ->expectsOutputToContain('pm:digest weekly')->assertSuccessful();
         $events = collect(app(Schedule::class)->events());
         foreach (['daily' => '0 7 * * *', 'weekly' => '30 7 * * 1'] as $frequency => $expression) {
             $matching = $events->filter(static fn ($event): bool => str_contains((string) $event->command, 'pm:digest '.$frequency));
