@@ -196,6 +196,7 @@ final class BencodeService
 
         $offset++; // skip 'd'
         $items = [];
+        $numericKey = false;
 
         while (true) {
             if ($offset >= $len) {
@@ -206,7 +207,7 @@ final class BencodeService
                 $offset++; // consume dict terminator
 
                 // PHP collapses numeric string keys to integers and treats [] as a list.
-                if ($items === [] || array_any(array_keys($items), static fn ($key): bool => is_int($key))) {
+                if ($items === [] || $numericKey) {
                     return new BencodeDictionary($items);
                 }
 
@@ -219,6 +220,7 @@ final class BencodeService
             }
 
             $key = $this->decodeString($payload, $offset, $len);
+            $numericKey = $numericKey || (string) (int) $key === $key;
             $items[$key] = $this->decodeValue($payload, $offset, $len, $depth);
         }
     }
