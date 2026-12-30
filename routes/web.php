@@ -17,7 +17,6 @@ use App\Http\Controllers\Admin\SecurityEventController;
 use App\Http\Controllers\Admin\UserNameController;
 use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\AlphaFeedbackController;
-use App\Http\Controllers\AnnounceController;
 use App\Http\Controllers\Api\ApiKeyController;
 use App\Http\Controllers\Auth\AdminTwoFactorChallengeController;
 use App\Http\Controllers\Auth\AdminTwoFactorSetupController;
@@ -35,7 +34,6 @@ use App\Http\Controllers\RssFeedController;
 use App\Http\Controllers\RssPresetFeedController;
 use App\Http\Controllers\RssTorrentDownloadController;
 use App\Http\Controllers\SavedIntentController;
-use App\Http\Controllers\ScrapeController;
 use App\Http\Controllers\Staff\PublishedTorrentMetadataController;
 use App\Http\Controllers\StaffAlphaFeedbackController;
 use App\Http\Controllers\Sysop\CategorySettingsController;
@@ -458,16 +456,3 @@ Route::middleware('auth')->prefix('account/api-keys')->name('account.api-keys.')
         ->whereNumber('apiKey')
         ->name('destroy');
 });
-
-/*
-|--------------------------------------------------------------------------
-| TRACKER ENDPOINTS
-|--------------------------------------------------------------------------
-*/
-Route::middleware(['throttle:tracker-announce', 'tracker.validate-announce'])
-    ->get('/announce/{passkey}', AnnounceController::class)
-    ->name('announce');
-
-Route::middleware(['throttle:tracker-scrape'])
-    ->get('/scrape/{passkey}', ScrapeController::class)
-    ->name('scrape');
