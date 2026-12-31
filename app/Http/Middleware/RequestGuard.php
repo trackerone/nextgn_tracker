@@ -23,6 +23,7 @@ final class RequestGuard
     ];
 
     private const UPLOAD_METADATA_PRESERVED_FIELDS = [
+        'nfo_text',
         'language',
         'audio_language',
         'subtitle_language',

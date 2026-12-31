@@ -64,7 +64,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // Both protocol fields may start or end with whitespace or NUL bytes.
-        $middleware->trimStrings(except: ['info_hash', 'peer_id']);
+        $middleware->trimStrings(except: ['info_hash', 'peer_id', 'nfo_text']);
 
         $middleware->alias([
             'role.min' => EnsureMinimumRole::class,

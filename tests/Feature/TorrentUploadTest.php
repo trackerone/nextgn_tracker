@@ -27,6 +27,26 @@ class TorrentUploadTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_nfo_art_survives_text_and_file_uploads(): void
+    {
+        Storage::fake('torrents');
+        Storage::fake('nfo');
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_UPLOADER]));
+        $art = "  <ART>  █ <x>\n   </pre><b>hello</b>  ";
+        foreach (['torrents.store' => ['nfo_text' => $art], 'api.uploads.store' => [
+            'nfo_file' => UploadedFile::fake()->createWithContent('art.nfo', $art)->mimeType('text/plain'),
+        ]] as $route => $input) {
+            $this->postJson(route($route), $input + [
+                'name' => $route, 'type' => 'movie',
+                'torrent_file' => UploadedFile::fake()->createWithContent('art.torrent', $this->sampleTorrentPayload($route, 1024)),
+            ])->assertStatus($route === 'torrents.store' ? 302 : 201);
+            $torrent = Torrent::query()->where('name', $route)->sole();
+            $this->assertSame($art, $torrent->nfo_text);
+            $this->assertSame($art, Storage::disk('nfo')->get($torrent->nfoStoragePath()));
+            $this->get(route('torrents.show', $torrent->slug))->assertOk()->assertSee($art)->assertDontSee('<b>hello</b>', false);
+        }
+    }
+
     public function test_both_upload_routes_limit_descriptions_without_truncating(): void
     {
         Storage::fake('torrents');

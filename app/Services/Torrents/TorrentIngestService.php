@@ -79,7 +79,7 @@ final class TorrentIngestService
             'codecs' => $this->sanitizeCodecs($attributes['codecs'] ?? []),
             'tags' => $this->sanitizeTags($attributes['tags'] ?? []),
             'description' => $this->sanitizeOptionalString($attributes['description'] ?? null),
-            'nfo_text' => $this->sanitizeOptionalString($attributes['nfo_text'] ?? null),
+            'nfo_text' => $attributes['nfo_text'] ?? null,
             'nfo_storage_path' => $attributes['nfo_storage_path'] ?? null,
             'imdb_id' => $this->normalizeImdbId($attributes['imdb_id'] ?? null),
             'tmdb_id' => $this->normalizeNumericId($attributes['tmdb_id'] ?? null),
