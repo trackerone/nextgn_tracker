@@ -35,6 +35,7 @@ final class TorrentDetailsApiTest extends TestCase
             'description' => 'Example description',
             'type' => 'movie',
             'size_bytes' => 123_456,
+            'file_count' => 37,
             'seeders' => 10,
             'leechers' => 2,
             'completed' => 44,
@@ -68,7 +69,7 @@ final class TorrentDetailsApiTest extends TestCase
         $response->assertJsonMissingPath('data.storage_path');
         $response->assertJsonMissingPath('data.user_id');
         $response->assertJsonMissingPath('data.moderated_by');
-        $response->assertJsonPath('data.file_count', 0);
+        $response->assertJsonPath('data.file_count', 37);
         $response->assertJsonPath('data.files', []);
         $response->assertJsonPath('data.download_url', '/api/torrents/'.$torrent->id.'/download');
         $response->assertJsonMissingPath('data.magnet_url');
@@ -93,6 +94,17 @@ final class TorrentDetailsApiTest extends TestCase
         $this->actingAs($user)->getJson('/api/torrents/'.$rejected->id)->assertNotFound();
     }
 
+    public function test_zero_file_count_is_preserved(): void
+    {
+        $torrent = Torrent::factory()->create(['file_count' => 0]);
+
+        $this->actingAs(User::factory()->create())
+            ->getJson('/api/torrents/'.$torrent->id)
+            ->assertOk()
+            ->assertJsonPath('data.file_count', 0)
+            ->assertJsonPath('data.files', []);
+    }
+
     public function test_files_fallback_is_stable_when_no_file_relation_exists(): void
     {
         $user = User::factory()->create();
@@ -101,7 +113,7 @@ final class TorrentDetailsApiTest extends TestCase
         $response = $this->actingAs($user)->getJson('/api/torrents/'.$torrent->id);
 
         $response->assertOk();
-        $response->assertJsonPath('data.file_count', 0);
+        $response->assertJsonPath('data.file_count', 2);
         $response->assertJsonPath('data.files', []);
     }
 }
