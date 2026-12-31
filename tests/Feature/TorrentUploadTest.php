@@ -27,6 +27,56 @@ class TorrentUploadTest extends TestCase
 {
     use RefreshDatabase;
 
+    public static function uploadCollisions(): array
+    {
+        return [
+            ['torrents.store', true], ['api.uploads.store', true],
+            ['torrents.store', false], ['api.uploads.store', false],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('uploadCollisions')]
+    public function test_concurrent_upload_collision(string $route, bool $sameHash): void
+    {
+        Storage::fake('torrents');
+        Storage::fake('nfo');
+        $user = User::factory()->create(['role' => User::ROLE_UPLOADER]);
+        $payload = $this->sampleTorrentPayload('Race', 2048);
+        $hash = strtoupper(sha1(app(\App\Services\BencodeService::class)->torrentEnvelope($payload)['info']));
+        $winner = null;
+        // Interleave a competing insert after the last slug lookup, before the transaction.
+        \Illuminate\Support\Facades\DB::listen(function (\Illuminate\Database\Events\QueryExecuted $query) use (&$winner, $sameHash, $hash, $user): void {
+            if ($winner === null && str_contains($query->sql, 'exists') && in_array('race', $query->bindings, true)) {
+                $winner = Torrent::factory()->create([
+                    'user_id' => $user->id, 'slug' => $sameHash ? 'winner' : 'race',
+                    'info_hash' => $sameHash ? $hash : str_repeat('B', 40),
+                ]);
+            }
+        });
+
+        $response = $this->actingAs($user)->postJson(route($route), [
+            'name' => 'Race', 'type' => 'movie', 'nfo_text' => 'Test NFO',
+            'torrent_file' => UploadedFile::fake()->createWithContent('race.torrent', $payload),
+        ]);
+        $this->assertNotNull($winner);
+        if ($sameHash) {
+            if ($route === 'torrents.store') {
+                $response->assertRedirect(route('torrents.show', 'winner'))->assertSessionHas('status', 'Exact duplicate found; you were redirected to the existing torrent entry.');
+            } else {
+                $response->assertConflict()->assertJsonPath('error', 'duplicate_torrent');
+            }
+            $this->assertDatabaseCount('torrents', 1);
+            $this->assertSame([], Storage::disk('torrents')->allFiles());
+            $this->assertSame([], Storage::disk('nfo')->allFiles());
+        } else {
+            $response->assertStatus($route === 'torrents.store' ? 302 : 201);
+            $saved = Torrent::query()->where('info_hash', $hash)->sole();
+            $this->assertSame('race-1', $saved->slug);
+            $this->assertSame([$saved->torrentStoragePath()], Storage::disk('torrents')->allFiles());
+            $this->assertSame([$saved->nfoStoragePath()], Storage::disk('nfo')->allFiles());
+        }
+    }
+
     public function test_nfo_art_survives_text_and_file_uploads(): void
     {
         Storage::fake('torrents');
