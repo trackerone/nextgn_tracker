@@ -100,34 +100,15 @@ final class OperationsHealthService
 
     private function securityCard(): array
     {
-        $allowLegacyKeys = (bool) config(
-            'security.api.allow_legacy_keys',
-            true
-        );
-
-        $actions = [];
-        $status = 'info';
-
-        if ($allowLegacyKeys && (string) config('app.env') === 'production') {
-            $status = 'warning';
-
-            $actions[] = 'Disable legacy API key mode (SECURITY_API_ALLOW_LEGACY_KEYS=false).';
-        }
-
         return $this->card(
             'Security',
-            $status,
+            'info',
             [
                 'API nonce enforcement: mandatory',
-                sprintf(
-                    'Legacy API-key enforcement: %s',
-                    $allowLegacyKeys
-                        ? 'legacy keys allowed'
-                        : 'legacy keys blocked'
-                ),
+                'API HMAC: per-key only',
                 'Configuration snapshot only; no live security probe was performed.',
             ],
-            $actions
+            []
         );
     }
 

@@ -120,7 +120,6 @@ final class SysopOperationsDashboardTest extends TestCase
         config()->set('app.env', 'local');
         config()->set('app.debug', true);
         config()->set('security.production_hardening_enabled', false);
-        config()->set('security.api.allow_legacy_keys', true);
         config()->set('tracker.scrape_max_info_hashes', 37);
 
         $health = app(\App\Services\Operations\OperationsHealthService::class)->collect();
@@ -133,7 +132,7 @@ final class SysopOperationsDashboardTest extends TestCase
         $this->assertSame('info', $cards['Tracker']['status']);
         $this->assertContains('Maximum torrents per scrape: 37 (enforced by the scrape endpoint).', $cards['Tracker']['items']);
         $this->assertNotEmpty($health['production_checks']);
-        $this->assertNotContains('Disable legacy API key mode (SECURITY_API_ALLOW_LEGACY_KEYS=false).', $health['warnings']);
+        $this->assertContains('API HMAC: per-key only', $cards['Security']['items']);
     }
 
     public function test_cache_readback_failure_is_not_reported_as_healthy(): void

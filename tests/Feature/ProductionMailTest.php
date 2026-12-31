@@ -59,7 +59,6 @@ final class ProductionMailTest extends TestCase
     {
         config([
             'app.env' => 'production', 'app.debug' => false, 'security.production_hardening_enabled' => true,
-            'security.api.allow_legacy_keys' => false,
             'security.api.allowed_time_skew_seconds' => 120, 'mail.default' => 'smtp',
             'mail.mailers.smtp.host' => 'smtp.example.org', 'mail.mailers.smtp.port' => 587,
             'mail.mailers.smtp.username' => null, 'mail.mailers.smtp.password' => null,

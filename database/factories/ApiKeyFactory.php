@@ -37,16 +37,4 @@ class ApiKeyFactory extends Factory
             ...ApiKey::hmacAttributesForPlaintext($plainKey),
         ]);
     }
-
-    public function legacyPlaintext(string $plainKey): self
-    {
-        return $this->state(fn (): array => [
-            'key' => $plainKey,
-            'key_prefix' => null,
-            'key_hash' => null,
-            'hmac_secret_hash' => null,
-            'hmac_secret_fingerprint' => null,
-            'hmac_version' => 'legacy-global',
-        ]);
-    }
 }

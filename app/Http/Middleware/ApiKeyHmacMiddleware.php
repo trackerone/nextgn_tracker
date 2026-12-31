@@ -47,15 +47,6 @@ final class ApiKeyHmacMiddleware
             return $this->unauthorized();
         }
 
-        if ($this->legacyKeysAllowed() === false && $apiKey->usesLegacyPlaintextStorage()) {
-            $this->logSecurityEvent('api_hmac_legacy_plaintext_rejected', 'Legacy plaintext API key authentication is disabled.', [
-                'api_key_id' => $apiKey->getKey(),
-                'mode' => 'legacy-plaintext',
-            ]);
-
-            return $this->unauthorized();
-        }
-
         $secret = $this->signingSecretFor($apiKey, $key);
         if ($secret === null) {
             $this->logSecurityEvent('api_hmac_invalid_signature', 'API HMAC signing secret could not be resolved.', [
@@ -99,31 +90,6 @@ final class ApiKeyHmacMiddleware
             return $this->unauthorized();
         }
 
-        if ($apiKey->usesLegacyGlobalHmac()) {
-            if ($this->legacyKeysAllowed() === false) {
-                $this->logSecurityEvent('api_hmac_legacy_global_rejected', 'Legacy global API HMAC authentication is disabled.', [
-                    'api_key_id' => $apiKey->getKey(),
-                    'mode' => 'legacy-global-hmac',
-                ]);
-
-                return $this->unauthorized();
-            }
-
-            $this->logSecurityEvent('api_hmac_legacy_global_usage', 'Deprecated global API HMAC secret accepted.', [
-                'api_key_id' => $apiKey->getKey(),
-                'mode' => 'legacy-global-hmac',
-            ]);
-        }
-
-        if ($apiKey->usesLegacyPlaintextStorage()) {
-            $this->logSecurityEvent('api_hmac_legacy_plaintext_usage', 'Deprecated plaintext API key storage path accepted.', [
-                'api_key_id' => $apiKey->getKey(),
-                'mode' => 'legacy-plaintext',
-            ]);
-        }
-
-        $apiKey->upgradeFromPlaintextIfNeeded($key);
-
         $user = $apiKey->user;
 
         if ($user !== null) {
@@ -142,17 +108,9 @@ final class ApiKeyHmacMiddleware
 
     private function signingSecretFor(ApiKey $apiKey, string $plainKey): ?string
     {
-        if ($apiKey->usesLegacyGlobalHmac() === false) {
-            if ($apiKey->hmacSecretMatchesPlaintext($plainKey) === false) {
-                return null;
-            }
-
-            return ApiKey::hmacSigningSecretForPlaintext($plainKey);
-        }
-
-        $secret = (string) config('security.api.hmac_secret', '');
-
-        return $secret === '' ? null : $secret;
+        return $apiKey->hmacSecretMatchesPlaintext($plainKey)
+            ? ApiKey::hmacSigningSecretForPlaintext($plainKey)
+            : null;
     }
 
     private function timestampIsFresh(int $timestamp): bool
@@ -173,11 +131,6 @@ final class ApiKeyHmacMiddleware
     private function allowedSkewSeconds(): int
     {
         return (int) config('security.api.allowed_time_skew_seconds', self::DEFAULT_ALLOWED_TIME_SKEW_SECONDS);
-    }
-
-    private function legacyKeysAllowed(): bool
-    {
-        return (bool) config('security.api.allow_legacy_keys', false);
     }
 
     private function markNonceAsUsed(ApiKey $apiKey, string $nonce, int $ttlSeconds): bool
