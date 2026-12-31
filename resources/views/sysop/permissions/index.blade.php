@@ -49,7 +49,7 @@
                                     @foreach ($items as $feature)
                                         @php($permission = $features[$feature])
                                         <label class="flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm text-slate-100">
-                                            <span class="min-w-0 break-words">{{ $labels[$feature] }}
+                                            <span class="min-w-0 break-words">{{ $labels[$feature] }}{{ in_array($feature, ['comment_post', 'comment_delete'], true) ? ' (not yet active)' : '' }}
                                                 <code class="block break-all text-xs text-slate-400">{{ $permission }}</code>
                                             </span>
                                             <input type="hidden" name="permissions[{{ $feature }}]" value="0">
@@ -118,7 +118,7 @@
                 Feature
                 <select name="feature" class="mt-2 block w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
                     @foreach ($features as $feature => $permission)
-                        <option value="{{ $feature }}" @selected(old('feature') === $feature)>{{ $labels[$feature] }}</option>
+                        <option value="{{ $feature }}" @selected(old('feature') === $feature)>{{ $labels[$feature] }}{{ in_array($feature, ['comment_post', 'comment_delete'], true) ? ' (not yet active)' : '' }}</option>
                     @endforeach
                 </select>
             </label>
