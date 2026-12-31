@@ -15,6 +15,22 @@ class ScrapeTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_empty_scrape_files_is_a_dictionary(): void
+    {
+        $this->get('/scrape/'.User::factory()->create()->ensurePasskey())
+            ->assertOk()->assertContent('d5:filesdee');
+    }
+
+    public function test_hex_and_raw_requests_return_identical_binary_keys(): void
+    {
+        $key = User::factory()->create()->ensurePasskey();
+        $raw = "\x00\xff".str_repeat('x', 17)."\x20";
+        foreach ([bin2hex($raw), rawurlencode($raw)] as $hash) {
+            $this->get('/scrape/'.$key.'?info_hash='.$hash)->assertOk()
+                ->assertContent('d5:filesd20:'.$raw.'d8:completei0e10:downloadedi0e10:incompletei0eeee');
+        }
+    }
+
     public function test_single_info_hash_returns_expected_stats_with_valid_passkey(): void
     {
         $user = User::factory()->create();
@@ -33,7 +49,7 @@ class ScrapeTest extends TestCase
 
         $expected = [
             'files' => [
-                $torrent->info_hash => [
+                $binaryHash => [
                     'complete' => $torrent->seeders,
                     'incomplete' => $torrent->leechers,
                     'downloaded' => $torrent->completed,
@@ -74,12 +90,12 @@ class ScrapeTest extends TestCase
 
         $expected = [
             'files' => [
-                $first->info_hash => [
+                $firstBinary => [
                     'complete' => $first->seeders,
                     'incomplete' => $first->leechers,
                     'downloaded' => $first->completed,
                 ],
-                $second->info_hash => [
+                $secondBinary => [
                     'complete' => $second->seeders,
                     'incomplete' => $second->leechers,
                     'downloaded' => $second->completed,
@@ -101,7 +117,6 @@ class ScrapeTest extends TestCase
         $this->assertIsString($binary);
         $encoded = urlencode($binary);
         $requestedBinary = urldecode($encoded);
-        $requestedHex = strtoupper(bin2hex($requestedBinary));
 
         $response = $this->get('/scrape/'.$user->ensurePasskey().'?info_hash='.$encoded);
 
@@ -109,7 +124,7 @@ class ScrapeTest extends TestCase
 
         $expected = [
             'files' => [
-                $requestedHex => [
+                $requestedBinary => [
                     'complete' => 0,
                     'incomplete' => 0,
                     'downloaded' => 0,
@@ -138,7 +153,7 @@ class ScrapeTest extends TestCase
             'complete' => 0,
             'downloaded' => 0,
             'incomplete' => 0,
-        ], $payload['files'][$torrent->info_hash] ?? null);
+        ], $payload['files'][(string) hex2bin($torrent->info_hash)] ?? null);
     }
 
     public function test_banned_torrent_scrape_returns_zero_stats_for_regular_user(): void
@@ -156,7 +171,7 @@ class ScrapeTest extends TestCase
             'complete' => 0,
             'downloaded' => 0,
             'incomplete' => 0,
-        ], $payload['files'][$torrent->info_hash] ?? null);
+        ], $payload['files'][(string) hex2bin($torrent->info_hash)] ?? null);
     }
 
     public function test_rejected_and_soft_deleted_torrent_scrapes_return_zero_stats_for_regular_user(): void
@@ -180,12 +195,12 @@ class ScrapeTest extends TestCase
             'complete' => 0,
             'downloaded' => 0,
             'incomplete' => 0,
-        ], $rejectedPayload['files'][$rejected->info_hash] ?? null);
+        ], $rejectedPayload['files'][(string) hex2bin($rejected->info_hash)] ?? null);
         $this->assertSame([
             'complete' => 0,
             'downloaded' => 0,
             'incomplete' => 0,
-        ], $softDeletedPayload['files'][$softDeleted->info_hash] ?? null);
+        ], $softDeletedPayload['files'][(string) hex2bin($softDeleted->info_hash)] ?? null);
     }
 
     public function test_hidden_torrent_scrape_returns_zero_stats_for_regular_user(): void
@@ -204,7 +219,7 @@ class ScrapeTest extends TestCase
             'complete' => 0,
             'downloaded' => 0,
             'incomplete' => 0,
-        ], $payload['files'][$torrent->info_hash] ?? null);
+        ], $payload['files'][(string) hex2bin($torrent->info_hash)] ?? null);
     }
 
     public function test_staff_can_scrape_non_public_torrent_stats(): void
@@ -223,7 +238,7 @@ class ScrapeTest extends TestCase
             'complete' => 9,
             'downloaded' => 42,
             'incomplete' => 5,
-        ], $payload['files'][$torrent->info_hash] ?? null);
+        ], $payload['files'][(string) hex2bin($torrent->info_hash)] ?? null);
     }
 
     public function test_scrape_rejects_more_than_fifty_info_hash_values(): void
