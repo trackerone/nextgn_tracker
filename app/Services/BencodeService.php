@@ -220,6 +220,9 @@ final class BencodeService
             }
 
             $key = $this->decodeString($payload, $offset, $len);
+            if (array_key_exists($key, $items)) {
+                throw new InvalidArgumentException('Duplicate bencode dictionary key.');
+            }
             $numericKey = $numericKey || (string) (int) $key === $key;
             $items[$key] = $this->decodeValue($payload, $offset, $len, $depth);
         }

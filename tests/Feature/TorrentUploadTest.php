@@ -27,6 +27,22 @@ class TorrentUploadTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_duplicate_private_keys_are_validation_errors_on_both_upload_routes(): void
+    {
+        Storage::fake('torrents');
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_UPLOADER]));
+        $payload = str_replace('7:privatei1e', '7:privatei0e7:privatei1e', $this->sampleTorrentPayload('Ambiguous', 1024));
+        foreach (['torrents.store', 'api.uploads.store'] as $route) {
+            $this->postJson(route($route), [
+                'name' => 'Ambiguous',
+                'type' => 'movie',
+                'torrent_file' => UploadedFile::fake()->createWithContent('bad.torrent', $payload),
+            ])->assertUnprocessable()->assertJsonValidationErrors('torrent_file');
+        }
+        $this->assertDatabaseCount('torrents', 0);
+        $this->assertSame([], Storage::disk('torrents')->allFiles());
+    }
+
     public function test_authentication_is_required(): void
     {
         $response = $this->get(route('torrents.upload'));

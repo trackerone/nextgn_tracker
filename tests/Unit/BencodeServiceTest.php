@@ -9,6 +9,12 @@ use PHPUnit\Framework\TestCase;
 
 class BencodeServiceTest extends TestCase
 {
+    public function test_duplicate_private_keys_are_rejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (new BencodeService)->decode('d4:infod7:privatei0e7:privatei1eee');
+    }
+
     public function test_it_encodes_scalars_and_lists(): void
     {
         $service = new BencodeService;
