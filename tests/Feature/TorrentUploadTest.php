@@ -27,6 +27,23 @@ class TorrentUploadTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_total_size_overflow_is_a_validation_error(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_UPLOADER]));
+        $payload = app(\App\Services\BencodeService::class)->encode(['info' => [
+            'name' => 'Overflow', 'private' => 1, 'files' => [
+                ['path' => ['first'], 'length' => PHP_INT_MAX],
+                ['path' => ['second'], 'length' => 1],
+            ],
+        ]]);
+        foreach (['api.uploads.store', 'torrents.store', 'torrents.upload.analyse'] as $route) {
+            $this->postJson(route($route), [
+                'name' => 'Overflow', 'type' => 'movie',
+                'torrent_file' => UploadedFile::fake()->createWithContent('overflow.torrent', $payload),
+            ])->assertUnprocessable()->assertJsonValidationErrors('torrent_file');
+        }
+    }
+
     public function test_duplicate_private_keys_are_validation_errors_on_both_upload_routes(): void
     {
         Storage::fake('torrents');
