@@ -170,7 +170,6 @@ final class PublishedTorrentMetadataController extends Controller
 
     private function assertCanCorrect(Request $request, Torrent $torrent): void
     {
-        $this->authorize('moderate', $torrent);
         abort_unless(PermissionService::allow($request->user(), 'torrent.edit'), 403);
         abort_unless($torrent->isVisible(), 404);
     }

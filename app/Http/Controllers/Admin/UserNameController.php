@@ -32,16 +32,16 @@ final class UserNameController extends Controller
             'identifier' => $identifier,
             'canRename' => $target instanceof User
                 && ! $request->user()?->is($target)
-                && ($request->user()?->isSysop() || ! $target->isAdmin()),
+                && (\App\Services\PermissionService::allow($request->user(), 'users.rename_admin') || ! $target->isAdmin()),
         ]);
     }
 
     public function update(Request $request, User $user, AuditLogger $audit): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor instanceof User && $actor->isAdmin(), 403);
+        abort_unless($actor instanceof User && \App\Services\PermissionService::allow($actor, 'users.manage'), 403);
         abort_if($actor->is($user), 403, 'You cannot rename your own account.');
-        abort_if(! $actor->isSysop() && $user->isAdmin(), 403, 'Only Sysop can rename an administrator.');
+        abort_if(! \App\Services\PermissionService::allow($actor, 'users.rename_admin') && $user->isAdmin(), 403, 'Only Sysop can rename an administrator.');
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('users', 'name')->ignore($user->id)],

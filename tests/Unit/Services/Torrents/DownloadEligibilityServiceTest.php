@@ -37,7 +37,7 @@ final class DownloadEligibilityServiceTest extends TestCase
 
     public function test_allows_pending_torrent_for_uploader_with_reason_code(): void
     {
-        $uploader = User::factory()->create();
+        $uploader = User::factory()->create(['role' => User::ROLE_UPLOADER]);
         $torrent = Torrent::factory()->create([
             'user_id' => $uploader->getKey(),
             'status' => Torrent::STATUS_PENDING,

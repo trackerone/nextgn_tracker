@@ -86,6 +86,7 @@ final class PermissionsController extends Controller
                 ->paginate(12, ['*'], 'invite_page')->withQueryString(),
             'moderationTasks' => TorrentModerationDelegation::TASKS,
             'features' => PermissionService::MANAGED_FEATURES,
+            'groups' => PermissionService::GROUPS,
             'labels' => PermissionService::FEATURE_LABELS,
             'matrix' => $matrix,
             'overrides' => UserPermissionOverride::query()
@@ -107,12 +108,7 @@ final class PermissionsController extends Controller
             'permissions' => ['required', 'array:'.implode(',', array_keys(PermissionService::MANAGED_FEATURES))],
         ];
         foreach (PermissionService::MANAGED_FEATURES as $feature => $permission) {
-            // Preserve older clients' existing role decisions when they submit
-            // only the four original checkboxes.
-            $rules['permissions.'.$feature] = [
-                in_array($feature, ['upload', 'forum', 'messages', 'invitations'], true) ? 'required' : 'sometimes',
-                'boolean',
-            ];
+            $rules['permissions.'.$feature] = ['sometimes', 'boolean'];
         }
 
         $validated = $request->validate($rules);
@@ -127,15 +123,15 @@ final class PermissionsController extends Controller
         }
 
         $role = (string) $validated['role'];
-        $before = PermissionService::permissionsForRole($role);
-        $after = [];
-        foreach (PermissionService::MANAGED_FEATURES as $feature => $permission) {
-            $after[$permission] = array_key_exists($feature, $submitted)
-                ? (bool) $submitted[$feature]
-                : ($before[$permission] ?? false);
-        }
+        DB::transaction(function () use ($settings, $audit, $request, $role, $reason, $submitted): void {
+            $before = PermissionService::permissionsForRole($role);
+            $after = [];
+            foreach (PermissionService::MANAGED_FEATURES as $feature => $permission) {
+                $after[$permission] = array_key_exists($feature, $submitted)
+                    ? (bool) $submitted[$feature]
+                    : ($before[$permission] ?? false);
+            }
 
-        DB::transaction(function () use ($settings, $audit, $request, $role, $reason, $before, $after): void {
             $settings->set('access.roles.'.$role, $after, 'json');
             $audit->log('sysop.permissions.role_updated', null, [
                 'actor_user_id' => $request->user()?->id,
@@ -171,7 +167,6 @@ final class PermissionsController extends Controller
             throw ValidationException::withMessages(['user_identifier' => 'User not found. Enter an account ID or email address.']);
         }
 
-        // No individual override may grant administrative powers or weaken sysop access.
         abort_if(PermissionService::roleForUser($target) === 'sysop', 403);
 
         $permission = PermissionService::MANAGED_FEATURES[$validated['feature']];

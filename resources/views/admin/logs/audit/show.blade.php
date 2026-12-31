@@ -18,14 +18,14 @@
     $heading = \Illuminate\Support\Str::headline(str_replace('.', ' ', $actionKey));
     $params = request()->only(['window', 'q', 'level', 'page']);
     $params['source'] = request('source') === 'overview' ? 'overview' : 'audit';
-    $back = auth()->user()?->isSysop() ? route('sysop.logs.index', $params) : route('admin.logs.audit.index');
+    $back = \App\Services\PermissionService::allow(auth()->user(), 'system.operations') ? route('sysop.logs.index', $params) : route('admin.logs.audit.index');
     $focus = request('focus');
     if (is_string($focus) && preg_match('/^event-audit-\d+$/', $focus)) {
         $back .= '#'.$focus;
     }
 @endphp
 <div class="min-w-0 space-y-4">
-    <a href="{{ $back }}" class="inline-flex text-sm text-blue-300 hover:text-white">&larr; Back to {{ auth()->user()?->isSysop() ? 'Log Center' : 'audit logs' }}</a>
+    <a href="{{ $back }}" class="inline-flex text-sm text-blue-300 hover:text-white">&larr; Back to {{ \App\Services\PermissionService::allow(auth()->user(), 'system.operations') ? 'Log Center' : 'audit logs' }}</a>
     <section class="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
         <div class="flex flex-wrap items-center gap-2">
             <span class="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-200">Audit record</span>

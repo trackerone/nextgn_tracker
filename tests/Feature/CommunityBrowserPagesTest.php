@@ -55,7 +55,7 @@ final class CommunityBrowserPagesTest extends TestCase
         $this->get($url)->assertRedirect(route('topics.index'));
         $this->post(route('topics.posts.store', $topic->id), ['body_md' => 'Member reply'])->assertRedirect();
         $this->assertDatabaseHas('posts', ['topic_id' => $topic->id, 'user_id' => $user->id, 'body_md' => 'Member reply']);
-        $this->get(route('topics.create'))->assertForbidden();
+        $this->get(route('topics.create'))->assertOk();
     }
 
     public function test_browser_can_create_read_reply_and_edit_without_landing_on_json(): void

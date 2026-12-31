@@ -90,6 +90,7 @@ final class AccountNavigationAndUploadPermissionsTest extends TestCase
     public function test_sysop_individual_override_controls_upload_menu_and_protected_route(): void
     {
         $member = User::factory()->create(['role' => User::ROLE_USER]);
+        UserPermissionOverride::query()->create(['user_id' => $member->id, 'permission' => 'torrent.own', 'allowed' => true]);
 
         UserPermissionOverride::query()->create([
             'user_id' => $member->id,

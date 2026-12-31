@@ -32,7 +32,7 @@
             <div class="mt-3 grid gap-3 text-sm text-slate-300 md:grid-cols-3">
                 <p><span class="font-semibold text-emerald-200">Approve</span> only when the torrent file, title, category, and release metadata are clear enough for members to choose confidently.</p>
                 <p><span class="font-semibold text-rose-200">Reject with an actionable reason</span> when the uploader can fix missing metadata, confusing naming, or an unsafe/invalid submission.</p>
-                @if (auth()->user()?->isStaff())
+                @if (\App\Services\PermissionService::allow(auth()->user(), 'torrent.delete'))
                     <p><span class="font-semibold text-amber-200">Soft-delete only when appropriate</span> for staff cleanup cases that should be hidden rather than returned for uploader correction.</p>
                 @else
                     <p>Only the review actions assigned by Sysop are available. Staff cleanup and administration are not delegated.</p>

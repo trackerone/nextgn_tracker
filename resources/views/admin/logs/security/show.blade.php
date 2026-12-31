@@ -18,14 +18,14 @@
     };
     $params = request()->only(['window', 'q', 'level', 'page']);
     $params['source'] = request('source') === 'overview' ? 'overview' : 'security';
-    $back = auth()->user()?->isSysop() ? route('sysop.logs.index', $params) : route('admin.logs.security.index');
+    $back = \App\Services\PermissionService::allow(auth()->user(), 'system.operations') ? route('sysop.logs.index', $params) : route('admin.logs.security.index');
     $focus = request('focus');
     if (is_string($focus) && preg_match('/^event-security-\d+$/', $focus)) {
         $back .= '#'.$focus;
     }
 @endphp
 <div class="min-w-0 space-y-4">
-    <a href="{{ $back }}" class="inline-flex text-sm text-blue-300 hover:text-white">&larr; Back to {{ auth()->user()?->isSysop() ? 'Log Center' : 'security events' }}</a>
+    <a href="{{ $back }}" class="inline-flex text-sm text-blue-300 hover:text-white">&larr; Back to {{ \App\Services\PermissionService::allow(auth()->user(), 'system.operations') ? 'Log Center' : 'security events' }}</a>
     <section class="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6">
         <div class="flex flex-wrap items-center gap-2">
             <span class="rounded border px-2 py-0.5 text-xs font-semibold {{ $severityTone }}">{{ ucfirst((string) $event->severity) }} severity</span>

@@ -17,7 +17,6 @@ final class UpdatePublishedTorrentMetadataRequest extends FormRequest
         $user = $this->user();
 
         return $user instanceof User
-            && $user->isStaff()
             && PermissionService::allow($user, 'torrent.edit');
     }
 

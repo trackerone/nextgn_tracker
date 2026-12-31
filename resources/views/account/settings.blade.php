@@ -22,7 +22,7 @@
         <div class="mt-3 flex flex-wrap gap-4 text-sm text-brand">
             <a href="{{ route('account.watch-presets.index') }}">Notification watch preferences</a>
             <a href="{{ route('account.saved-intents.index') }}">Saved browse views</a>
-            @if ($accountUser->isAdmin())<a href="{{ route('admin-two-factor.setup') }}">Two-factor authentication</a>@endif
+            @if (\App\Services\PermissionService::requiresAdminTwoFactor($accountUser))<a href="{{ route('admin-two-factor.setup') }}">Two-factor authentication</a>@endif
         </div>
     </section>
 </div>

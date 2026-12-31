@@ -18,7 +18,7 @@ class UserRoleController extends Controller
 {
     public function __construct(private readonly AuditLogger $auditLogger)
     {
-        $this->middleware(['auth', 'staff', 'can:isAdmin']);
+        $this->middleware(['auth', 'permission:users.assign_role']);
     }
 
     public function update(Request $request, User $user): RedirectResponse

@@ -33,7 +33,9 @@
     @elseif ($forum)
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold">{{ $forum->name }}</h2>
+            @can("startThread", $forum)
             <a href="{{ route('forums.topics.create', $forum) }}" class="rounded-xl bg-brand px-4 py-2 font-semibold text-slate-950">Start a topic</a>
+            @endcan
         </div>
     @else
         <p class="text-sm text-slate-300">Choose a forum above to start a topic.</p>

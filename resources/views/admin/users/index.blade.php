@@ -6,16 +6,20 @@
 <div class="mx-auto max-w-4xl space-y-6">
     <header>
         <h1 class="text-2xl font-semibold text-white">User administration</h1>
-        <p class="mt-2 text-sm text-slate-300">Username changes are handled by Admin/Sysop only, on a member's request. Every change requires a reason and is recorded in the audit log.</p>
+        <p class="mt-2 text-sm text-slate-300">Username changes are made on a member's request. Every change requires a reason and is recorded in the audit log.</p>
     </header>
 
-    @if (auth()->user()->isSysop())
+    @php
+        $usersAccess = \App\Services\PermissionService::allow(auth()->user(), 'users.access');
+        $torrentBlock = \App\Services\PermissionService::allow(auth()->user(), 'torrent.block');
+    @endphp
+    @if ($usersAccess || $torrentBlock)
         <form action="{{ route('sysop.access') }}" method="POST" class="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
             @csrf
             <h2 class="text-lg font-semibold">Access controls</h2>
             <p class="text-sm text-slate-300">Use the numeric ID. Disabling hides a torrent. Removing a ban does not enable a disabled record.</p>
             <div class="flex flex-wrap gap-3">
-                <label>Target <select class="bg-slate-800 p-2" name="kind"><option value="user">User</option><option value="torrent">Torrent</option></select></label>
+                <label>Target <select class="bg-slate-800 p-2" name="kind">@if ($usersAccess)<option value="user">User</option>@endif @if ($torrentBlock)<option value="torrent">Torrent</option>@endif</select></label>
                 <label>ID <input class="w-28 bg-slate-800 p-2" type="number" min="1" name="id" required></label>
                 <label>Action <select name="operation" class="bg-slate-800 p-2" required>
                     <option value="">Select action</option>
@@ -70,7 +74,7 @@
                     <button class="rounded-xl bg-brand px-5 py-2 font-semibold text-slate-950">Save username change</button>
                 </form>
             @else
-                <p class="text-sm text-amber-200">You cannot rename your own account. Only Sysop may rename administrator accounts.</p>
+                <p class="text-sm text-amber-200">You cannot rename your own account. Renaming an administrator requires separate permission.</p>
             @endif
         </section>
     @endif

@@ -39,11 +39,6 @@ class ApiKeyController extends Controller
             abort(403);
         }
 
-        // Test-driven permission: users with role === null are denied.
-        if ($user->getAttribute('role') === null) {
-            abort(403);
-        }
-
         $validated = $request->validate([
             'label' => ['required', 'string', 'max:255'],
         ]);

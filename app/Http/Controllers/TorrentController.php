@@ -240,7 +240,6 @@ final class TorrentController extends Controller
             'hasDisplayableMetadata' => $hasDisplayableMetadata,
             'canEditPublishedMetadata' => $model->isVisible()
                 && $user instanceof User
-                && $user->isStaff()
                 && PermissionService::allow($user, 'torrent.edit'),
         ]);
     }

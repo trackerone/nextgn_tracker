@@ -12,12 +12,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class EnsureFeaturePermission
 {
-    public function handle(Request $request, Closure $next, string $permission): Response
+    public function handle(Request $request, Closure $next, string ...$permissions): Response
     {
         $user = $request->user();
 
         abort_unless(
-            $user instanceof User && PermissionService::allow($user, $permission),
+            $user instanceof User && collect($permissions)->contains(static fn (string $key): bool => PermissionService::allow($user, $key)),
             403,
         );
 

@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="space-y-6">
-@if (auth()->user()?->isSysop())
+@if (\App\Services\PermissionService::allow(auth()->user(), 'system.settings'))
 <a href="{{ route('sysop.settings.edit') }}" class="text-sm text-brand">Back to site settings</a>
 @endif
 <h1 class="mt-2 text-2xl font-semibold text-white">Metadata settings</h1>
@@ -50,7 +50,7 @@
     </div>
 </form>
 
-@if (auth()->user()?->isSysop())
+@if (\App\Services\PermissionService::allow(auth()->user(), 'system.settings'))
 <form id="rotten-tomatoes-form" class="grid gap-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
     <h2 class="text-lg font-semibold text-white">Rotten Tomatoes ratings</h2>
     <p>Enter scores manually for films you have permission to publish ratings for. <a href="https://www.rottentomatoes.com/help_desk/licensing" target="_blank" rel="noopener noreferrer">Licensing and access</a>.</p>

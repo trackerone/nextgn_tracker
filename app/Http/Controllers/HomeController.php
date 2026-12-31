@@ -29,11 +29,11 @@ final class HomeController extends Controller
 
         $recentMetadata = $canBrowse ? TorrentMetadataView::mapByTorrentId($recentTorrents) : [];
 
-        $myOpenUploads = $canUpload
+        $myOpenUploads = $canUpload && PermissionService::allow($user, 'torrent.own')
             ? Torrent::query()->where('user_id', $user->getKey())->pending()->count()
             : 0;
 
-        $pendingModerationCount = $user->isStaff()
+        $pendingModerationCount = \App\Services\PermissionService::allow($user, 'moderation.view')
             ? Torrent::query()->pending()->count()
             : null;
 
@@ -41,7 +41,7 @@ final class HomeController extends Controller
             'canBrowse' => $canBrowse,
             'recentTorrents' => $recentTorrents,
             'recentMetadata' => $recentMetadata,
-            'followNewCount' => $canBrowse ? $followBadge->unseenCountFor($user) : 0,
+            'followNewCount' => PermissionService::allow($user, 'watch.access') ? $followBadge->unseenCountFor($user) : 0,
             'myOpenUploads' => $myOpenUploads,
             'pendingModerationCount' => $pendingModerationCount,
         ]);

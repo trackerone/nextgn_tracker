@@ -74,7 +74,7 @@ final class PeerEventProcessor
             $oldPeer = $slots->first(static fn (Peer $peer): bool => $peer->peer_id === $peerId);
             $live = $oldPeer?->last_announce_at?->gt($cutoff) === true;
             if ($data->event !== 'stopped' && $data->left > 0 && (! $live || $oldPeer->is_seeder)
-                && ! $user->isStaff() && ! $hnrRecovery
+                && ! \App\Services\PermissionService::allow($user, 'ratio.exempt') && ! $hnrRecovery
                 && ! $this->downloadEligibility->checkRatio($user, $torrent)['allowed']) {
                 return ['ratio_denied' => true];
             }

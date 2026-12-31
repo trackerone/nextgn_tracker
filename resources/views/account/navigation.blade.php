@@ -20,11 +20,13 @@
         'account.notifications.index' => 'Notifications',
         'account.invites' => 'Invitations',
     ] as $routeName => $label)
-        @continue($routeName === 'my.uploads' && ! $canUpload)
+        @continue($routeName === 'my.uploads' && (! $canUpload || ! \App\Services\PermissionService::allow(auth()->user(), 'torrent.own')))
+        @continue($routeName === 'account.invites' && ! \App\Services\PermissionService::allow(auth()->user(), 'invites.own'))
+        @continue($routeName === 'account.people' && ! \App\Services\PermissionService::allow(auth()->user(), 'profile.view'))
         @continue($routeName === 'pm.index' && ! $canMessage)
         @continue($routeName === 'my.watch-center' && ! $canWatch)
         @continue($routeName === 'account.rss.index' && ! $canRss)
-        @continue($routeName === 'my.follows' && ! $canBrowse)
+        @continue($routeName === 'my.follows' && ! $canWatch)
         <a href="{{ route($routeName) }}" @if (request()->routeIs($routeName)) aria-current="page" @endif class="rounded-xl border px-3 py-2 {{ request()->routeIs($routeName) ? 'border-brand bg-brand/15 text-brand' : 'border-slate-700 text-slate-200 hover:border-brand' }}">{{ $label }}</a>
     @endforeach
 </nav>

@@ -6,7 +6,7 @@ namespace App\Policies;
 
 use App\Models\Post;
 use App\Models\User;
-use App\Support\Roles\RoleLevel;
+use App\Services\PermissionService;
 
 class PostPolicy
 {
@@ -14,13 +14,13 @@ class PostPolicy
     {
         return $user !== null
             && $user->hasVerifiedEmail()
-            && $user->hasLevelAtLeast(RoleLevel::USER_LEVEL);
+            && PermissionService::allow($user, 'forum.post');
     }
 
     public function update(User $user, Post $post): bool
     {
-        return $user->getKey() === $post->user_id
-            || $user->hasLevelAtLeast(RoleLevel::MODERATOR_LEVEL);
+        return ($user->getKey() === $post->user_id && PermissionService::allow($user, 'forum.post'))
+            || PermissionService::allow($user, 'forum.moderate');
     }
 
     public function delete(User $user, Post $post): bool
@@ -30,6 +30,6 @@ class PostPolicy
 
     public function restore(User $user, Post $post): bool
     {
-        return $user->hasLevelAtLeast(RoleLevel::MODERATOR_LEVEL);
+        return PermissionService::allow($user, 'forum.moderate');
     }
 }

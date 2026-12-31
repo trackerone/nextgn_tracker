@@ -67,7 +67,7 @@ class TorrentModerationController extends Controller
 
         // Only actual staff may inspect moderation history; delegated users
         // receive the pending queue and their explicitly assigned actions.
-        $recent = $request->user()?->isStaff()
+        $recent = \App\Services\PermissionService::allow($request->user(), 'torrent.hidden')
             ? Torrent::query()
                 ->select(['id', 'moderated_by', 'name', 'slug', 'status', 'moderated_at', 'moderated_reason'])
                 ->with(['moderator:id,name'])

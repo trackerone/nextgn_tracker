@@ -56,7 +56,7 @@
             @endforeach
         </div>
         <div class="flex flex-wrap gap-5">
-            @foreach (['enabled' => 'Enable HnR tracking and enforcement', 'exempt_staff' => 'Exempt staff roles', 'exempt_uploaders' => 'Exempt uploader role'] as $key => $label)
+            @foreach (['enabled' => 'Enable HnR tracking and enforcement'] as $key => $label)
                 <label class="text-sm"><input type="hidden" name="{{ $key }}" value="0"><input type="checkbox" name="{{ $key }}" value="1" @checked(old($key, $rules[$key]))> {{ $label }}</label>
             @endforeach
         </div>

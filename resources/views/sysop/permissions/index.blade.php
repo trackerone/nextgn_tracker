@@ -8,11 +8,11 @@
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-semibold text-white">Roles &amp; permissions</h1>
-                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-300">Control what each user class can open, use and delegate, including invitation issuance. Navigation and server access follow the same policy without changing code.</p>
+                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-300">Manage access for six roles and individual accounts.</p>
             </div>
             <a class="text-sm text-brand hover:underline" href="{{ route('sysop.settings.edit') }}">Back to site settings</a>
         </div>
-        <p class="mt-3 text-xs leading-5 text-amber-200">Protected: Sysop access, general administration, staff-wide moderation and soft-delete, security controls, and account restrictions cannot be granted here. Narrow torrent review tasks may be delegated separately below.</p>
+        <p class="mt-3 text-xs leading-5 text-amber-200">Only Sysop can change permissions. Every change requires a reason and is recorded in the audit log.</p>
     </header>
     <nav aria-label="Sysop access settings" class="flex flex-wrap gap-2 text-sm">
         <a href="#roles" class="rounded-full border border-slate-700 px-3 py-2 text-slate-200 hover:border-brand/50">Role permissions</a>
@@ -26,7 +26,7 @@
     <section id="roles" class="space-y-4 scroll-mt-28">
         <div>
             <h2 class="text-lg font-semibold">Role permissions</h2>
-            <p class="mt-1 text-sm text-slate-400">The rows below are assigned permission roles, not automatically earned ratio classes (Newbie, User, Power User, Elite and Leech). A ratio or tenure change never assigns upload, moderator, admin or Sysop authority. Changes affect assigned roles, except members with an individual override; each save is audited. Downloads require Browse; RSS and Search alerts require both Browse and Downloads. An individual allow cannot bypass a denied prerequisite.</p>
+            <p class="mt-1 text-sm text-slate-400">Choose a role and expand an area. Saved changes apply on the next request. Individual exceptions take priority. Earned member classes do not grant permissions. Downloads require Browse; RSS and Search alerts require both Browse and Downloads. An individual allow cannot bypass a denied prerequisite.</p>
         </div>
         <div class="grid gap-3">
             @foreach ($roles as $role)
@@ -39,19 +39,26 @@
                         @csrf
                         @method('PATCH')
                         <input type="hidden" name="role" value="{{ $role }}">
-                    <div class="grid gap-3">
-                        @foreach ($features as $feature => $permission)
-                            <label class="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-3 text-sm">
-                                <span>{{ $labels[$feature] }}</span>
-                                <span class="flex items-center gap-2">
-                                    <input type="hidden" name="permissions[{{ $feature }}]" value="0">
-                                    <input type="checkbox" name="permissions[{{ $feature }}]" value="1"
-                                        @checked($matrix[$role][$permission])
-                                        class="h-4 w-4 accent-emerald-500">
-                                </span>
-                            </label>
+                        @foreach ($groups as $area => $items)
+                            <details class="rounded-xl border border-slate-700 bg-slate-950/60" @if($loop->first) open @endif>
+                                <summary class="cursor-pointer p-3 text-sm font-semibold text-slate-100">
+                                    {{ $area }}
+                                    <span class="float-right text-xs text-emerald-300">{{ count($items) }} settings</span>
+                                </summary>
+                                <div class="grid gap-2 p-2 sm:grid-cols-2">
+                                    @foreach ($items as $feature)
+                                        @php($permission = $features[$feature])
+                                        <label class="flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm text-slate-100">
+                                            <span class="min-w-0 break-words">{{ $labels[$feature] }}{{ in_array($feature, ['comment_post', 'comment_delete'], true) ? ' (not yet active)' : '' }}
+                                                <code class="block break-all text-xs text-slate-400">{{ $permission }}</code>
+                                            </span>
+                                            <input type="hidden" name="permissions[{{ $feature }}]" value="0">
+                                            <input type="checkbox" name="permissions[{{ $feature }}]" value="1" @checked($matrix[$role][$permission]) class="h-5 w-5 shrink-0 accent-emerald-500">
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </details>
                         @endforeach
-                    </div>
                     <label class="block text-sm text-slate-200">
                         Reason for change
                         <input name="audit_reason" maxlength="1000" required placeholder="Why is this role changing?"
@@ -63,7 +70,7 @@
             @endforeach
             <div class="space-y-2 rounded-2xl border border-amber-700/40 bg-slate-900/60 p-5">
                 <h3 class="text-base font-semibold">Sysop <span class="text-xs font-normal text-amber-200">(protected)</span></h3>
-                <p class="text-sm leading-6 text-slate-300">Sysop retains all managed features and exclusive access to this control plane. Sysop privileges cannot be disabled using this page.</p>
+                <p class="text-sm leading-6 text-slate-300">Sysop holds all 50 permissions, including permissions.manage, and exclusive access to this control plane. Sysop privileges cannot be disabled using this page.</p>
             </div>
         </div>
     </section>
@@ -111,7 +118,7 @@
                 Feature
                 <select name="feature" class="mt-2 block w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
                     @foreach ($features as $feature => $permission)
-                        <option value="{{ $feature }}" @selected(old('feature') === $feature)>{{ $labels[$feature] }}</option>
+                        <option value="{{ $feature }}" @selected(old('feature') === $feature)>{{ $labels[$feature] }}{{ in_array($feature, ['comment_post', 'comment_delete'], true) ? ' (not yet active)' : '' }}</option>
                     @endforeach
                 </select>
             </label>
@@ -138,7 +145,7 @@
     <section id="staff-delegation" class="space-y-4 scroll-mt-28 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <div>
             <h2 class="text-lg font-semibold">Torrent review delegation</h2>
-            <p class="mt-1 text-sm text-slate-400">Grant a specific member access to the pending review queue, approval, or rejection without making them Moderator. Approval and rejection also permit queue viewing. Soft-delete, alpha intake and administration remain staff-only. Revocation applies on the next request and every change is audited.</p>
+            <p class="mt-1 text-sm text-slate-400">Grant a specific member access to the pending review queue, approval, or rejection without making them Moderator. Approval and rejection also permit queue viewing. This shortcut leaves deletion, feedback and administration unchanged. Revocation applies on the next request and every change is audited.</p>
         </div>
         <form method="POST" action="{{ route('sysop.permissions.moderation.update') }}" class="grid gap-4 lg:grid-cols-2">
             @csrf

@@ -40,7 +40,7 @@
                                 @if (\App\Services\PermissionService::allow(auth()->user(), 'watch.access'))
                                 <a href="{{ route('my.watch-center') }}" class="{{ $navLink }} {{ request()->routeIs('my.watch-center', 'account.notifications.*', 'account.rss.*', 'account.watch-presets.*') ? $activeNavLink : $inactiveNavLink }}">Search alerts</a>
                                 @endif
-                                @if (\App\Services\PermissionService::allow(auth()->user(), 'torrent.browse'))
+                                @if (\App\Services\PermissionService::allow(auth()->user(), 'watch.access'))
                                 <a href="{{ route('my.follows') }}" class="{{ $navLink }} {{ request()->routeIs('my.follows') ? $activeNavLink : $inactiveNavLink }} inline-flex items-center gap-2">
                                     <span>Follows</span>
                                     @if (($followNavNewCount ?? 0) > 0)
@@ -48,7 +48,7 @@
                                     @endif
                                 </a>
                                 @endif
-                                @if (\App\Services\PermissionService::allow(auth()->user(), 'torrent.upload'))
+                                @if (\App\Services\PermissionService::allow(auth()->user(), 'torrent.upload') && \App\Services\PermissionService::allow(auth()->user(), 'torrent.own'))
                                     <a href="{{ route('my.uploads') }}" class="{{ $navLink }} {{ request()->routeIs('my.uploads') ? $activeNavLink : $inactiveNavLink }}">My Uploads</a>
                                 @endif
                                 <a href="{{ route('alpha.feedback.create') }}" class="{{ $navLink }} {{ request()->routeIs('alpha.feedback.*') ? $activeNavLink : $inactiveNavLink }}">Alpha feedback</a>
@@ -58,17 +58,24 @@
                                 @if (\App\Services\Moderation\TorrentModerationDelegation::canView(auth()->user()))
                                     <a href="{{ route('moderation.uploads') }}" class="{{ $navLink }} {{ request()->routeIs('moderation.uploads', 'staff.torrents.moderation.index') ? $activeNavLink : $inactiveNavLink }}">Staff moderation</a>
                                 @endif
-                                @if (auth()->user()?->isStaff())
+                                @if (\App\Services\PermissionService::allow(auth()->user(), 'feedback.manage'))
                                     <a href="{{ route('staff.alpha-feedback.index') }}" class="{{ $navLink }} {{ request()->routeIs('staff.alpha-feedback.*') ? $activeNavLink : $inactiveNavLink }}">Alpha intake</a>
                                 @endif
-                                @can('isAdmin')
+                                @if (\App\Services\PermissionService::allow(auth()->user(), 'users.manage'))
                                     <a href="{{ route('admin.users.index') }}" class="{{ $navLink }} {{ request()->routeIs('admin.users.*') ? $activeNavLink : $inactiveNavLink }}">User administration</a>
+                                @endif
+                                @if (\App\Services\PermissionService::allow(auth()->user(), 'admin.access'))
                                     <a href="{{ route('admin.discovery') }}" class="{{ $navLink }} {{ request()->routeIs('admin.discovery') ? $activeNavLink : $inactiveNavLink }}">Release review</a>
-                                @endcan
-                                @if (auth()->user()?->isSysop())
+                                @endif
+                                @if (\App\Services\PermissionService::allow(auth()->user(), 'system.operations'))
                                     <a href="{{ route('sysop.operations.index') }}" class="{{ $navLink }} {{ request()->routeIs('sysop.operations.index') ? $activeNavLink : $inactiveNavLink }}">Sysop operations</a>
                                     <a href="{{ route('sysop.logs.index') }}" class="{{ $navLink }} {{ request()->routeIs('sysop.logs.*') ? $activeNavLink : $inactiveNavLink }}">System logs</a>
+                                @endif
+                                @if (\App\Services\PermissionService::allow(auth()->user(), 'system.settings'))
                                     <a href="{{ route('sysop.settings.edit') }}" class="{{ $navLink }} {{ request()->routeIs('sysop.settings.*') ? $activeNavLink : $inactiveNavLink }}">Site settings</a>
+                                @endif
+                                @if (\App\Services\PermissionService::allow(auth()->user(), 'admin.credits'))
+                                    <a href="{{ route('sysop.ratio-credits.index') }}" class="{{ $navLink }}">Ratio credits</a>
                                 @endif
                                 <form method="POST" action="{{ route('logout') }}">
                                     @csrf

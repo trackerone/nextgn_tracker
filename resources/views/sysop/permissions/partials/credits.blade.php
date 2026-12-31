@@ -29,7 +29,7 @@
 
     <section class="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <h2 class="text-lg font-semibold text-white">Adjust individual member balances</h2>
-        <form method="GET" action="{{ route('sysop.permissions.index') }}" class="flex flex-col gap-3 sm:flex-row">
+        <form method="GET" action="{{ route(\App\Services\PermissionService::allow(auth()->user(), 'permissions.manage') ? 'sysop.permissions.index' : 'sysop.ratio-credits.index') }}" class="flex flex-col gap-3 sm:flex-row">
             <label class="min-w-0 flex-1 text-sm text-slate-200">
                 Account ID or email
                 <input type="text" name="user" value="{{ $identifier }}" maxlength="255" placeholder="Email or account ID"
@@ -85,4 +85,4 @@
             </form>
         @endif
     </section>
-    <p class="text-xs leading-5 text-slate-400">Only Sysop can change these settings. The actual tracker traffic remains unchanged. Changes are recorded in the <a class="text-brand" href="{{ route('admin.logs.audit.index') }}">audit log</a>. A debit cannot reduce the effective balance below zero.</p>
+    <p class="text-xs leading-5 text-slate-400">The actual tracker traffic remains unchanged. Changes are recorded in the <a class="text-brand" href="{{ route('admin.logs.audit.index') }}">audit log</a>. A debit cannot reduce the effective balance below zero.</p>

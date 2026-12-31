@@ -19,7 +19,7 @@ final class RevokeInviteController
         abort_unless($actor instanceof User, 403);
         DB::transaction(static function () use ($actor, $invite, $audit): void {
             $locked = Invite::query()->lockForUpdate()->findOrFail($invite->getKey());
-            abort_unless($actor->isAdmin() || (int) $locked->inviter_user_id === $actor->id, 403);
+            abort_unless(\App\Services\PermissionService::allow($actor, 'invites.revoke_any') || (int) $locked->inviter_user_id === $actor->id, 403);
             if (! $locked->isExpired() && $locked->hasRemainingUses()) {
                 $locked->update(['expires_at' => now()->subSecond()]);
                 $audit->log('invite.revoked', $locked);

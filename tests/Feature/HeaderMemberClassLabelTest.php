@@ -76,6 +76,11 @@ final class HeaderMemberClassLabelTest extends TestCase
             $member = User::factory()->create(['role' => $role]);
             $this->assertSame($expected, $member->headerClassLabel(), 'Incorrect header label for '.$role);
 
+            if ($member->resolveRoleIdentifier() === null) {
+                $this->actingAs($member)->get(route('home'))->assertForbidden();
+
+                continue;
+            }
             $this->actingAs($member)->get(route('home'))->assertOk()
                 ->assertSee('>'.$expected.'</span>', false);
         }
