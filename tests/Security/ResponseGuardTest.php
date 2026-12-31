@@ -19,7 +19,7 @@ final class ResponseGuardTest extends TestCase
 
         $response->assertOk();
 
-        $policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; frame-ancestors 'none'";
+        $policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'none'; font-src 'self'; object-src 'none'; frame-ancestors 'none'";
 
         $response->assertHeader('X-Frame-Options', 'DENY');
         $response->assertHeader('Content-Security-Policy', $policy);

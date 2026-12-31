@@ -5,12 +5,35 @@ declare(strict_types=1);
 namespace Tests\Security;
 
 use Illuminate\Http\Request;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class RequestGuardTest extends TestCase
 {
+    private string $logDirectory;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->logDirectory = sys_get_temp_dir().'/nextgn-security-'.bin2hex(random_bytes(12));
+        config(['logging.channels.security.path' => $this->logDirectory.'/security.log']);
+        Log::forgetChannel('security');
+    }
+
+    protected function tearDown(): void
+    {
+        Log::forgetChannel('security');
+        File::deleteDirectory($this->logDirectory);
+
+        parent::tearDown();
+    }
+
     public function test_it_sanitizes_incoming_payloads(): void
     {
         $this->registerRequestGuardRoute('/__test/request-guard-sanitize');
@@ -36,33 +59,33 @@ final class RequestGuardTest extends TestCase
         $response->assertStatus(400);
     }
 
-    public function test_it_redacts_malicious_password_payloads_from_security_logs(): void
+    public function test_password_is_opaque_and_never_appears_in_logs(): void
     {
-        $this->clearSecurityLog();
         $this->registerRequestGuardRoute('/__test/request-guard-password-redaction');
+        $marker = 'password-secret-'.bin2hex(random_bytes(12));
+        $password = 'javascript:alert("'.$marker.'")';
+        $messages = [];
+        Event::listen(MessageLogged::class, static function (MessageLogged $event) use (&$messages): void {
+            $messages[] = [$event->message, $event->context];
+        });
 
-        $maliciousPassword = 'javascript:alert("password-secret")';
+        $this->postJson('/__test/request-guard-password-redaction', ['password' => $password])
+            ->assertOk()->assertJsonPath('password', $password);
 
-        $response = $this->postJson('/__test/request-guard-password-redaction', [
-            'password' => $maliciousPassword,
-        ]);
+        // A separate incident must still be logged without including the password.
+        $this->postJson('/__test/request-guard-password-redaction', [
+            'password' => $password,
+            'content' => 'javascript:alert(1)',
+        ])->assertStatus(400);
 
-        $response->assertStatus(400);
-
-        $securityLog = $this->readSecurityLog();
-
-        $this->assertStringNotContainsString($maliciousPassword, $securityLog);
-        $this->assertStringContainsString('[REDACTED]', $securityLog);
-        $this->assertStringContainsString('sha256:'.hash('sha256', $maliciousPassword), $securityLog);
-        $this->assertStringContainsString('"length":'.strlen($maliciousPassword), $securityLog);
+        $this->assertContains('request_guard.malicious_payload_detected', array_column($messages, 0));
+        $this->assertStringNotContainsString($marker, print_r($messages, true));
+        $this->assertStringNotContainsString($marker, $this->readSecurityLog());
     }
 
-    /**
-     * @dataProvider sensitiveMaliciousPayloadProvider
-     */
+    #[DataProvider('sensitiveMaliciousPayloadProvider')]
     public function test_it_redacts_malicious_sensitive_payloads_from_security_logs(string $field): void
     {
-        $this->clearSecurityLog();
         $this->registerRequestGuardRoute('/__test/request-guard-'.$field.'-redaction');
 
         $maliciousValue = 'javascript:alert("'.$field.'-secret")';
@@ -80,11 +103,11 @@ final class RequestGuardTest extends TestCase
         $this->assertStringContainsString('"value":"[REDACTED]"', $securityLog);
         $this->assertStringContainsString('"redacted":true', $securityLog);
         $this->assertStringContainsString('sha256:'.hash('sha256', $maliciousValue), $securityLog);
+        $this->assertStringContainsString('"length":'.strlen($maliciousValue), $securityLog);
     }
 
     public function test_it_preserves_truncated_non_sensitive_malicious_payload_logging(): void
     {
-        $this->clearSecurityLog();
         $this->registerRequestGuardRoute('/__test/request-guard-non-sensitive-logging');
 
         $maliciousValue = 'javascript:'.str_repeat('a', 160);
@@ -105,7 +128,6 @@ final class RequestGuardTest extends TestCase
 
     public function test_it_redacts_nested_sensitive_malicious_payloads_from_security_logs(): void
     {
-        $this->clearSecurityLog();
         $this->registerRequestGuardRoute('/__test/request-guard-nested-redaction');
 
         $maliciousValue = 'javascript:alert("nested-token")';
@@ -124,11 +146,10 @@ final class RequestGuardTest extends TestCase
         $this->assertStringNotContainsString($maliciousValue, $securityLog);
         $this->assertStringContainsString('"value":"[REDACTED]"', $securityLog);
         $this->assertStringContainsString('sha256:'.hash('sha256', $maliciousValue), $securityLog);
+        $this->assertStringContainsString('"length":'.strlen($maliciousValue), $securityLog);
     }
 
-    /**
-     * @dataProvider torrentUploadRouteProvider
-     */
+    #[DataProvider('torrentUploadRouteProvider')]
     public function test_it_preserves_torrent_upload_language_metadata_for_validation_only(string $uri, string $routeName): void
     {
         $this->registerRequestGuardRoute($uri, $routeName);
@@ -189,13 +210,11 @@ final class RequestGuardTest extends TestCase
         }
     }
 
-    private function clearSecurityLog(): void
-    {
-        File::delete(storage_path('logs/security.log'));
-    }
-
     private function readSecurityLog(): string
     {
-        return (string) File::get(storage_path('logs/security.log'));
+        $files = File::glob($this->logDirectory.'/security-*.log');
+        $this->assertCount(1, $files);
+
+        return File::get($files[0]);
     }
 }
