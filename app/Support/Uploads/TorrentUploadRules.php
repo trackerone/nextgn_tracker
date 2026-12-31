@@ -10,13 +10,19 @@ use Illuminate\Validation\Rule;
 
 final class TorrentUploadRules
 {
+    public static function descriptionLimit(): int
+    {
+        $inputLimit = (int) config('security.max_input_length', 12000);
+
+        return $inputLimit > 0 ? min(12000, $inputLimit) : 12000;
+    }
+
     /**
      * @return array<string, mixed>
      */
     public static function rules(): array
     {
         $limits = app(UploadLimits::class)->values();
-
         $torrentMimeRule = 'mimetypes:'.implode(',', self::configList('upload.torrents.allowed_mimes'));
         $torrentExtensionRule = 'extensions:'.implode(',', self::configList('upload.torrents.allowed_extensions'));
         $nfoMimeRule = 'mimetypes:'.implode(',', self::configList('upload.nfo.allowed_mimes'));
@@ -59,7 +65,7 @@ final class TorrentUploadRules
             'audio_language' => $safeMetadataText,
             'subtitle_language' => $safeMetadataText,
             'subtitles' => $safeMetadataText,
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:'.self::descriptionLimit()],
             'tags_input' => ['nullable', 'string', 'max:512'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],

@@ -27,6 +27,23 @@ class TorrentUploadTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_both_upload_routes_limit_descriptions_without_truncating(): void
+    {
+        Storage::fake('torrents');
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_UPLOADER]));
+        foreach (['torrents.store', 'api.uploads.store'] as $route) {
+            $data = ['name' => 'Description', 'type' => 'movie',
+                'torrent_file' => UploadedFile::fake()->createWithContent('description.torrent', $this->sampleTorrentPayload($route, 1024)),
+            ];
+            $this->postJson(route($route), $data + ['description' => str_repeat('ø', 12001)])
+                ->assertUnprocessable()->assertJsonValidationErrors('description');
+        }
+
+        $description = str_repeat('ø', 12000);
+        $this->postJson(route('api.uploads.store'), $data + ['description' => $description])->assertCreated();
+        $this->assertSame($description, Torrent::query()->sole()->description);
+    }
+
     public function test_total_size_overflow_is_a_validation_error(): void
     {
         $this->actingAs(User::factory()->create(['role' => User::ROLE_UPLOADER]));

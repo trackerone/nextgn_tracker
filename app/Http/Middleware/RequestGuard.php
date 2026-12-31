@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Services\Security\SanitizationService;
+use App\Support\Uploads\TorrentUploadRules;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -129,6 +130,14 @@ final class RequestGuard
 
                 if ($this->containsMaliciousPayload($value)) {
                     $incidents[] = $this->incidentForValue($currentPath, $value, $isSensitive);
+                }
+
+                if ($preserveUploadMetadata && $currentPath === ['description']
+                    && mb_strlen($value) > TorrentUploadRules::descriptionLimit()) {
+                    // Let the upload validator reject the original length before truncation.
+                    $sanitized[$key] = $value;
+
+                    continue;
                 }
 
                 if ($this->shouldPreserveUploadMetadataField($currentPath, $preserveUploadMetadata)) {
