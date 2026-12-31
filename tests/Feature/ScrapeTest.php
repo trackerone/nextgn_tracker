@@ -15,6 +15,30 @@ class ScrapeTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_scrape_sorts_binary_keys_and_preserves_numeric_looking_hashes(): void
+    {
+        $key = User::factory()->create()->ensurePasskey();
+        $hashes = [
+            str_repeat("\0", 20),
+            '-9223372036854775808',
+            '-1000000000000000000',
+            '00000000000000000001',
+            '12345678901234567890',
+            str_repeat("\xff", 20),
+        ];
+        $query = implode('&', array_map(static fn (string $hash): string => 'info_hash='.rawurlencode($hash), $hashes));
+        $response = $this->get('/scrape/'.$key.'?'.$query.'&info_hash='.bin2hex($hashes[1]))->assertOk();
+
+        $expected = 'd5:filesd';
+        foreach ([0, 2, 1, 3, 4, 5] as $index) {
+            $expected .= '20:'.$hashes[$index].'d8:completei0e10:downloadedi0e10:incompletei0ee';
+        }
+        $response->assertHeader('Content-Type', 'application/octet-stream');
+        $response->assertContent($expected.'ee');
+        $codec = app(BencodeService::class);
+        $this->assertSame($expected.'ee', $codec->encode($codec->decode($expected.'ee')));
+    }
+
     public function test_empty_scrape_files_is_a_dictionary(): void
     {
         $this->get('/scrape/'.User::factory()->create()->ensurePasskey())

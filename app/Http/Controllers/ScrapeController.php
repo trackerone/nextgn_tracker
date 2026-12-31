@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Torrent;
 use App\Models\User;
+use App\Services\BencodeDictionary;
 use App\Services\BencodeService;
 use App\Services\Operations\OperationsTelemetry;
 use App\Services\Settings\TrackerRuntimeSettings;
@@ -64,19 +65,24 @@ final class ScrapeController extends Controller
 
         $torrentsByUpperHash = $this->resolveTorrentsByHash($normalizedHashes);
 
-        /** @var array<string, array{complete:int,downloaded:int,incomplete:int}> $files */
+        /** @var array<array-key, array{complete:int,downloaded:int,incomplete:int}> $files */
         $files = [];
 
         foreach ($normalizedHashes as $keyHex) {
+            // Keep hex for database lookups only. BEP 48 uses the original 20 bytes.
+            $binaryHash = hex2bin($keyHex);
+            if ($binaryHash === false) {
+                continue;
+            }
             $torrent = $torrentsByUpperHash->get($keyHex);
 
             if (! $torrent instanceof Torrent || ! $this->canScrapeTorrent($resolvedUser, $torrent)) {
-                $files[$keyHex] = $this->emptyStats();
+                $files[$binaryHash] = $this->emptyStats();
 
                 continue;
             }
 
-            $files[$keyHex] = [
+            $files[$binaryHash] = [
                 'complete' => (int) $torrent->seeders,
                 'downloaded' => (int) $torrent->completed,
                 'incomplete' => (int) $torrent->leechers,
@@ -86,9 +92,9 @@ final class ScrapeController extends Controller
         $this->telemetry->count('scrape_ok');
 
         return response(
-            $this->bencode->encode(['files' => $files]),
+            $this->bencode->encode(['files' => new BencodeDictionary($files)]),
             200,
-            ['Content-Type' => 'text/plain; charset=utf-8'],
+            ['Content-Type' => 'application/octet-stream'],
         );
     }
 
