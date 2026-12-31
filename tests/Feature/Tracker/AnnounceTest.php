@@ -23,6 +23,18 @@ class AnnounceTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_unknown_torrent_uses_one_canonical_info_hash_lookup(): void
+    {
+        $user = User::factory()->create();
+        $hash = str_repeat('ab', 20);
+        DB::enableQueryLog();
+        $this->announce($user, $hash)->assertOk();
+        $bindings = collect(DB::getQueryLog())->pluck('bindings')->flatten()->all();
+        DB::disableQueryLog();
+        $this->assertSame(1, count(array_keys($bindings, strtoupper($hash), true)));
+        $this->assertNotContains($hash, $bindings);
+    }
+
     public function test_binary_announce_parameters_keep_leading_space_and_trailing_nul(): void
     {
         $user = User::factory()->create();

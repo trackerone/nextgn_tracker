@@ -15,6 +15,25 @@ class ScrapeTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_torrent_stores_canonical_info_hash(): void
+    {
+        $hash = str_repeat('aB', 20);
+        $torrent = Torrent::factory()->create(['info_hash' => $hash]);
+        $this->assertSame(strtoupper($hash), $torrent->refresh()->info_hash);
+    }
+
+    public function test_scrape_uses_one_canonical_info_hash_binding(): void
+    {
+        $key = User::factory()->create()->ensurePasskey();
+        $hash = str_repeat('ab', 20);
+        DB::enableQueryLog();
+        $this->get('/scrape/'.$key.'?info_hash='.$hash.'&info_hash='.strtoupper($hash))->assertOk();
+        $bindings = collect(DB::getQueryLog())->pluck('bindings')->flatten()->all();
+        DB::disableQueryLog();
+        $this->assertNotContains($hash, $bindings);
+        $this->assertSame(1, count(array_keys($bindings, strtoupper($hash), true)));
+    }
+
     public function test_scrape_sorts_binary_keys_and_preserves_numeric_looking_hashes(): void
     {
         $key = User::factory()->create()->ensurePasskey();

@@ -111,6 +111,11 @@ class Torrent extends Model
         'moderated_at' => 'datetime',
     ];
 
+    public function setInfoHashAttribute(string $value): void
+    {
+        $this->attributes['info_hash'] = strtoupper($value);
+    }
+
     /**
      * Use slug for implicit route model binding (/torrents/{torrent}).
      */

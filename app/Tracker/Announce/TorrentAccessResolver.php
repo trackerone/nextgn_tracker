@@ -26,8 +26,7 @@ final class TorrentAccessResolver
 
         $infoHashHex = bin2hex($infoHash);
 
-        $torrent = $this->torrents->findByInfoHash(strtolower($infoHashHex))
-            ?? $this->torrents->findByInfoHash(strtoupper($infoHashHex));
+        $torrent = $this->torrents->findByInfoHash(strtoupper($infoHashHex));
 
         if (! $torrent instanceof Torrent) {
             return AnnounceResult::failure(__('tracker.invalid_hash'));

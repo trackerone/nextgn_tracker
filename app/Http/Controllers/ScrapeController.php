@@ -174,20 +174,13 @@ final class ScrapeController extends Controller
             return collect();
         }
 
-        $variants = [];
-
-        foreach ($uniqueHashes as $hash) {
-            $variants[] = strtoupper($hash);
-            $variants[] = strtolower($hash);
-        }
-
         /** @var Collection<int, Torrent> $torrents */
         $torrents = Torrent::query()
-            ->whereIn('info_hash', array_values(array_unique($variants)))
+            ->whereIn('info_hash', $uniqueHashes)
             ->get();
 
         /** @var Collection<string, Torrent> $mapped */
-        $mapped = $torrents->keyBy(static fn (Torrent $torrent): string => strtoupper((string) $torrent->info_hash));
+        $mapped = $torrents->keyBy(static fn (Torrent $torrent): string => (string) $torrent->info_hash);
 
         return $mapped;
     }
