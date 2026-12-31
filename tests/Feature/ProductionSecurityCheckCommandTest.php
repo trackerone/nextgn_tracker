@@ -15,7 +15,6 @@ beforeEach(function (): void {
     config()->set('mail.mailers.smtp.host', 'smtp.example.org');
     config()->set('app.debug', false);
     config()->set('security.production_hardening_enabled', true);
-    config()->set('security.api.require_nonce', true);
     config()->set('security.api.allow_legacy_keys', false);
     config()->set('security.api.allowed_time_skew_seconds', 120);
 });
@@ -39,14 +38,6 @@ it('fails when legacy api keys are allowed', function (): void {
 
     artisan('nextgn:production-check')
         ->expectsOutputToContain('Legacy API keys are disabled')
-        ->assertExitCode(SymfonyCommand::FAILURE);
-});
-
-it('fails when nonce protection is disabled', function (): void {
-    config()->set('security.api.require_nonce', false);
-
-    artisan('nextgn:production-check')
-        ->expectsOutputToContain('API nonce protection is required')
         ->assertExitCode(SymfonyCommand::FAILURE);
 });
 

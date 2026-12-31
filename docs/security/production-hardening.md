@@ -11,7 +11,6 @@ APP_URL=https://your-domain.example
 TRACKER_ANNOUNCE_URL=https://your-domain.example/announce/%s
 TRUSTED_PROXIES=127.0.0.1,::1,172.16.0.0/12
 NEXTGN_PRODUCTION_HARDENING=true
-API_REQUIRE_NONCE=true
 SECURITY_API_ALLOW_LEGACY_KEYS=false
 SECURITY_RATE_LIMIT_LOGIN=5,1
 SECURITY_RATE_LIMIT_LOGIN_ACCOUNT=20,60
@@ -29,7 +28,7 @@ Production must run behind HTTPS. Use a TLS-terminating reverse proxy, load bala
 ## Hardened controls
 
 - `NEXTGN_PRODUCTION_HARDENING=true` enables strict production expectations.
-- Nonce-based HMAC replay protection is enabled with `API_REQUIRE_NONCE=true`.
+- Every HMAC request requires a fresh nonce.
 - Legacy API keys should be disabled using `SECURITY_API_ALLOW_LEGACY_KEYS=false`.
 - Login attempts are limited per email/IP pair, per account across IPs, and per client IP across accounts.
 - Scrape endpoints cap requests at **50** `info_hash` values per request.
@@ -46,7 +45,6 @@ The check validates:
 
 - production hardening enabled
 - production environment flags
-- HMAC nonce enforcement
 - legacy key compatibility disabled
 - acceptable HMAC skew window
 - no remaining legacy plaintext API keys
@@ -58,15 +56,6 @@ The check validates:
 ```bash
 php artisan config:clear
 # set NEXTGN_PRODUCTION_HARDENING=true in env/secrets
-php artisan config:cache
-php artisan nextgn:production-check
-```
-
-### Production check fails on nonce requirement
-
-```bash
-php artisan config:clear
-# set API_REQUIRE_NONCE=true
 php artisan config:cache
 php artisan nextgn:production-check
 ```

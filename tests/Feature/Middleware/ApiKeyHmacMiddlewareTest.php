@@ -324,10 +324,8 @@ class ApiKeyHmacMiddlewareTest extends TestCase
         $this->withHeaders($this->signedHeaders($plainKey, $timestamp))->getJson('/api/user')->assertOk();
     }
 
-    public function test_missing_nonce_is_rejected_when_nonce_enforcement_is_enabled(): void
+    public function test_missing_nonce_is_rejected(): void
     {
-        config(['security.api.require_nonce' => true]);
-
         $plainKey = ApiKey::generateKey();
         ApiKey::factory()->withPlainKey($plainKey)->for(User::factory())->create();
         $timestamp = (string) now()->getTimestamp();
@@ -353,7 +351,7 @@ class ApiKeyHmacMiddlewareTest extends TestCase
         $this->withHeaders($this->signedHeaders($plainKeyB, $timestamp, null, $nonce))->getJson('/api/user')->assertOk();
     }
 
-    public function test_missing_nonce_can_be_staged_when_enforcement_is_disabled(): void
+    public function test_removed_nonce_setting_cannot_disable_replay_protection(): void
     {
         config(['security.api.require_nonce' => false]);
 
@@ -370,7 +368,7 @@ class ApiKeyHmacMiddlewareTest extends TestCase
             'X-Api-Key' => $plainKey,
             'X-Api-Timestamp' => $timestamp,
             'X-Api-Signature' => hash_hmac('sha256', $canonical, $signingSecret),
-        ])->getJson('/api/user')->assertOk();
+        ])->getJson('/api/user')->assertUnauthorized();
     }
 
     /**

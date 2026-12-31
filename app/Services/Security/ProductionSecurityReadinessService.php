@@ -63,11 +63,6 @@ final class ProductionSecurityReadinessService
                 details: 'APP_DEBUG must be false in production.'
             ),
             $this->check(
-                label: 'API nonce protection is required',
-                passed: (bool) config('security.api.require_nonce', true),
-                details: 'Set API_REQUIRE_NONCE=true.'
-            ),
-            $this->check(
                 label: 'Legacy API keys are disabled',
                 passed: (bool) config('security.api.allow_legacy_keys', true) === false,
                 details: 'Set SECURITY_API_ALLOW_LEGACY_KEYS=false.'
