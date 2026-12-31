@@ -130,7 +130,12 @@ final class BencodeService
 
         $offset = $end + 1; // skip 'e'
 
-        return (int) $raw;
+        $value = filter_var($raw, FILTER_VALIDATE_INT);
+        if ($value === false) {
+            throw new InvalidArgumentException('Integer outside supported range.');
+        }
+
+        return $value;
     }
 
     private function decodeString(string $payload, int &$offset, int $len): string
