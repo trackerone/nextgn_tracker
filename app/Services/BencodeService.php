@@ -130,7 +130,12 @@ final class BencodeService
 
         $offset = $end + 1; // skip 'e'
 
-        return (int) $raw;
+        $value = filter_var($raw, FILTER_VALIDATE_INT);
+        if ($value === false) {
+            throw new InvalidArgumentException('Integer outside supported range.');
+        }
+
+        return $value;
     }
 
     private function decodeString(string $payload, int &$offset, int $len): string
@@ -220,6 +225,9 @@ final class BencodeService
             }
 
             $key = $this->decodeString($payload, $offset, $len);
+            if (array_key_exists($key, $items)) {
+                throw new InvalidArgumentException('Duplicate bencode dictionary key.');
+            }
             $numericKey = $numericKey || (string) (int) $key === $key;
             $items[$key] = $this->decodeValue($payload, $offset, $len, $depth);
         }

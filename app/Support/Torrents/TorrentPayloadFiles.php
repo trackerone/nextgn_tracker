@@ -15,12 +15,22 @@ final class TorrentPayloadFiles
      */
     public static function stats(array $info): array
     {
-        if (isset($info['length']) && is_numeric($info['length'])) {
-            return ['count' => 1, 'size' => (int) $info['length']];
+        foreach (['name', 'name.utf-8'] as $key) {
+            if (array_key_exists($key, $info)) {
+                self::validatePath([$info[$key]]);
+            }
+        }
+
+        if (array_key_exists('length', $info)) {
+            if (array_key_exists('files', $info) || ! is_int($info['length']) || $info['length'] < 0) {
+                throw new InvalidArgumentException('Invalid single-file torrent length.');
+            }
+
+            return ['count' => 1, 'size' => $info['length']];
         }
 
         $files = $info['files'] ?? null;
-        if (! is_array($files) || $files === []) {
+        if (! is_array($files) || ! array_is_list($files) || $files === []) {
             throw new InvalidArgumentException('Torrent files metadata is missing.');
         }
 
@@ -28,17 +38,38 @@ final class TorrentPayloadFiles
         $size = 0;
 
         foreach ($files as $file) {
-            if (! is_array($file) || ! isset($file['length']) || ! is_numeric($file['length'])) {
-                throw new InvalidArgumentException('Torrent file entry is missing length.');
+            if (! is_array($file) || ! is_int($file['length'] ?? null) || $file['length'] < 0) {
+                throw new InvalidArgumentException('Invalid torrent file length.');
+            }
+
+            self::validatePath($file['path'] ?? null);
+            if (array_key_exists('path.utf-8', $file)) {
+                self::validatePath($file['path.utf-8']);
             }
 
             if (! self::isPadding($file)) {
+                if ($file['length'] > PHP_INT_MAX - $size) {
+                    throw new InvalidArgumentException('Torrent size exceeds supported range.');
+                }
                 $count++;
-                $size += (int) $file['length'];
+                $size += $file['length'];
             }
         }
 
         return ['count' => $count, 'size' => $size];
+    }
+
+    private static function validatePath(mixed $path): void
+    {
+        if (! is_array($path) || ! array_is_list($path) || $path === []) {
+            throw new InvalidArgumentException('Invalid torrent file path.');
+        }
+        foreach ($path as $part) {
+            if (! is_string($part) || $part === '' || $part === '.' || $part === '..'
+                || strpbrk($part, "/\\\0") !== false) {
+                throw new InvalidArgumentException('Invalid torrent path segment.');
+            }
+        }
     }
 
     /**
@@ -47,6 +78,7 @@ final class TorrentPayloadFiles
      */
     public static function listing(array $info): array
     {
+        self::stats($info);
         $files = $info['files'] ?? [['path' => [$info['name.utf-8'] ?? $info['name'] ?? null], 'length' => $info['length'] ?? null]];
         $listing = [];
 

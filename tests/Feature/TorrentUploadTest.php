@@ -27,6 +27,126 @@ class TorrentUploadTest extends TestCase
 {
     use RefreshDatabase;
 
+    public static function uploadCollisions(): array
+    {
+        return [
+            ['torrents.store', true], ['api.uploads.store', true],
+            ['torrents.store', false], ['api.uploads.store', false],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('uploadCollisions')]
+    public function test_concurrent_upload_collision(string $route, bool $sameHash): void
+    {
+        Storage::fake('torrents');
+        Storage::fake('nfo');
+        $user = User::factory()->create(['role' => User::ROLE_UPLOADER]);
+        $payload = $this->sampleTorrentPayload('Race', 2048);
+        $hash = strtoupper(sha1(app(\App\Services\BencodeService::class)->torrentEnvelope($payload)['info']));
+        $winner = null;
+        // Interleave a competing insert after the last slug lookup, before the transaction.
+        \Illuminate\Support\Facades\DB::listen(function (\Illuminate\Database\Events\QueryExecuted $query) use (&$winner, $sameHash, $hash, $user): void {
+            if ($winner === null && str_contains($query->sql, 'exists') && in_array('race', $query->bindings, true)) {
+                $winner = Torrent::factory()->create([
+                    'user_id' => $user->id, 'slug' => $sameHash ? 'winner' : 'race',
+                    'info_hash' => $sameHash ? $hash : str_repeat('B', 40),
+                ]);
+            }
+        });
+
+        $response = $this->actingAs($user)->postJson(route($route), [
+            'name' => 'Race', 'type' => 'movie', 'nfo_text' => 'Test NFO',
+            'torrent_file' => UploadedFile::fake()->createWithContent('race.torrent', $payload),
+        ]);
+        $this->assertNotNull($winner);
+        if ($sameHash) {
+            if ($route === 'torrents.store') {
+                $response->assertRedirect(route('torrents.show', 'winner'))->assertSessionHas('status', 'Exact duplicate found; you were redirected to the existing torrent entry.');
+            } else {
+                $response->assertConflict()->assertJsonPath('error', 'duplicate_torrent');
+            }
+            $this->assertDatabaseCount('torrents', 1);
+            $this->assertSame([], Storage::disk('torrents')->allFiles());
+            $this->assertSame([], Storage::disk('nfo')->allFiles());
+        } else {
+            $response->assertStatus($route === 'torrents.store' ? 302 : 201);
+            $saved = Torrent::query()->where('info_hash', $hash)->sole();
+            $this->assertSame('race-1', $saved->slug);
+            $this->assertSame([$saved->torrentStoragePath()], Storage::disk('torrents')->allFiles());
+            $this->assertSame([$saved->nfoStoragePath()], Storage::disk('nfo')->allFiles());
+        }
+    }
+
+    public function test_nfo_art_survives_text_and_file_uploads(): void
+    {
+        Storage::fake('torrents');
+        Storage::fake('nfo');
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_UPLOADER]));
+        $art = "  <ART>  █ <x>\n   </pre><b>hello</b>  ";
+        foreach (['torrents.store' => ['nfo_text' => $art], 'api.uploads.store' => [
+            'nfo_file' => UploadedFile::fake()->createWithContent('art.nfo', $art)->mimeType('text/plain'),
+        ]] as $route => $input) {
+            $this->postJson(route($route), $input + [
+                'name' => $route, 'type' => 'movie',
+                'torrent_file' => UploadedFile::fake()->createWithContent('art.torrent', $this->sampleTorrentPayload($route, 1024)),
+            ])->assertStatus($route === 'torrents.store' ? 302 : 201);
+            $torrent = Torrent::query()->where('name', $route)->sole();
+            $this->assertSame($art, $torrent->nfo_text);
+            $this->assertSame($art, Storage::disk('nfo')->get($torrent->nfoStoragePath()));
+            $this->get(route('torrents.show', $torrent->slug))->assertOk()->assertSee($art)->assertDontSee('<b>hello</b>', false);
+        }
+    }
+
+    public function test_both_upload_routes_limit_descriptions_without_truncating(): void
+    {
+        Storage::fake('torrents');
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_UPLOADER]));
+        foreach (['torrents.store', 'api.uploads.store'] as $route) {
+            $data = ['name' => 'Description', 'type' => 'movie',
+                'torrent_file' => UploadedFile::fake()->createWithContent('description.torrent', $this->sampleTorrentPayload($route, 1024)),
+            ];
+            $this->postJson(route($route), $data + ['description' => str_repeat('ø', 12001)])
+                ->assertUnprocessable()->assertJsonValidationErrors('description');
+        }
+
+        $description = str_repeat('ø', 12000);
+        $this->postJson(route('api.uploads.store'), $data + ['description' => $description])->assertCreated();
+        $this->assertSame($description, Torrent::query()->sole()->description);
+    }
+
+    public function test_total_size_overflow_is_a_validation_error(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_UPLOADER]));
+        $payload = app(\App\Services\BencodeService::class)->encode(['info' => [
+            'name' => 'Overflow', 'private' => 1, 'files' => [
+                ['path' => ['first'], 'length' => PHP_INT_MAX],
+                ['path' => ['second'], 'length' => 1],
+            ],
+        ]]);
+        foreach (['api.uploads.store', 'torrents.store', 'torrents.upload.analyse'] as $route) {
+            $this->postJson(route($route), [
+                'name' => 'Overflow', 'type' => 'movie',
+                'torrent_file' => UploadedFile::fake()->createWithContent('overflow.torrent', $payload),
+            ])->assertUnprocessable()->assertJsonValidationErrors('torrent_file');
+        }
+    }
+
+    public function test_duplicate_private_keys_are_validation_errors_on_both_upload_routes(): void
+    {
+        Storage::fake('torrents');
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_UPLOADER]));
+        $payload = str_replace('7:privatei1e', '7:privatei0e7:privatei1e', $this->sampleTorrentPayload('Ambiguous', 1024));
+        foreach (['torrents.store', 'api.uploads.store'] as $route) {
+            $this->postJson(route($route), [
+                'name' => 'Ambiguous',
+                'type' => 'movie',
+                'torrent_file' => UploadedFile::fake()->createWithContent('bad.torrent', $payload),
+            ])->assertUnprocessable()->assertJsonValidationErrors('torrent_file');
+        }
+        $this->assertDatabaseCount('torrents', 0);
+        $this->assertSame([], Storage::disk('torrents')->allFiles());
+    }
+
     public function test_authentication_is_required(): void
     {
         $response = $this->get(route('torrents.upload'));

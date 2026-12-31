@@ -47,11 +47,16 @@ final class SubmitTorrentUploadAction
         abort_unless(PermissionService::allow($user, 'torrent.upload'), 403);
 
         $nfoPayload = $this->resolveNfoText($nfoFile, $data);
-        $context = $this->preflightContextBuilder->forPayload($user, strval($torrentFile->get()), [
-            'type' => $data['type'] ?? null,
-            'resolution' => $data['resolution'] ?? null,
-            'nfo_text' => $nfoPayload,
-        ]);
+        try {
+            $context = $this->preflightContextBuilder->forPayload($user, strval($torrentFile->get()), [
+                'type' => $data['type'] ?? null,
+                'resolution' => $data['resolution'] ?? null,
+                'nfo_text' => $nfoPayload,
+            ]);
+        } catch (InvalidArgumentException) {
+            throw ValidationException::withMessages(['torrent_file' => __('tracker.invalid_torrent')]);
+        }
+
         $decision = $this->uploadEligibility->evaluate($user, $context);
         $metadataEnrichmentOutcome = $this->metadataEnrichmentOutcomeFromContext($decision->context);
 

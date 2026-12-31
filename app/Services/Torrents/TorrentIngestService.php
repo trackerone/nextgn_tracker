@@ -11,6 +11,7 @@ use App\Services\BencodeService;
 use App\Services\Security\SanitizationService;
 use App\Services\Uploads\UploadPathGenerator;
 use App\Support\Torrents\TorrentPayloadFiles;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -79,7 +80,7 @@ final class TorrentIngestService
             'codecs' => $this->sanitizeCodecs($attributes['codecs'] ?? []),
             'tags' => $this->sanitizeTags($attributes['tags'] ?? []),
             'description' => $this->sanitizeOptionalString($attributes['description'] ?? null),
-            'nfo_text' => $this->sanitizeOptionalString($attributes['nfo_text'] ?? null),
+            'nfo_text' => $attributes['nfo_text'] ?? null,
             'nfo_storage_path' => $attributes['nfo_storage_path'] ?? null,
             'imdb_id' => $this->normalizeImdbId($attributes['imdb_id'] ?? null),
             'tmdb_id' => $this->normalizeNumericId($attributes['tmdb_id'] ?? null),
@@ -92,15 +93,32 @@ final class TorrentIngestService
         ]);
 
         try {
-            DB::transaction(function () use ($payload, $storageDisk, $storagePath, $torrent): void {
-                $torrent->save();
+            while (true) {
+                try {
+                    DB::transaction(function () use ($payload, $storageDisk, $storagePath, $torrent): void {
+                        $torrent->save();
 
-                $stored = Storage::disk($storageDisk)->put($storagePath, $payload);
+                        $stored = Storage::disk($storageDisk)->put($storagePath, $payload);
 
-                if ($stored === false) {
-                    throw new RuntimeException('Unable to persist torrent payload.');
+                        if ($stored === false) {
+                            throw new RuntimeException('Unable to persist torrent payload.');
+                        }
+                    });
+                    break;
+                } catch (UniqueConstraintViolationException $collision) {
+                    // The insert failed before the file write. Re-read after rollback.
+                    $winner = Torrent::query()->useWritePdo()->where('info_hash', $infoHash)->first();
+                    if ($winner !== null) {
+                        throw new TorrentAlreadyExistsException($winner);
+                    }
+
+                    if (! Torrent::query()->useWritePdo()->where('slug', $torrent->slug)->exists()) {
+                        throw $collision;
+                    }
+
+                    $torrent->slug = $this->generateUniqueSlug($name);
                 }
-            });
+            }
         } catch (Throwable $exception) {
             Storage::disk($storageDisk)->delete($storagePath);
 
@@ -247,7 +265,7 @@ final class TorrentIngestService
         $slug = $base;
         $suffix = 1;
 
-        while (Torrent::query()->where('slug', $slug)->exists()) {
+        while (Torrent::query()->useWritePdo()->where('slug', $slug)->exists()) {
             $slug = $base.'-'.$suffix;
             $suffix++;
         }

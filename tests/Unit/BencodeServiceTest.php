@@ -9,6 +9,32 @@ use PHPUnit\Framework\TestCase;
 
 class BencodeServiceTest extends TestCase
 {
+    public static function oversizedNumbers(): array
+    {
+        return [['i9223372036854775808e'], ['i-9223372036854775809e'], ['999999999999999999999:x']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('oversizedNumbers')]
+    public function test_oversized_numbers_are_rejected(string $payload): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (new BencodeService)->decode($payload);
+    }
+
+    public function test_integer_boundaries_round_trip(): void
+    {
+        $codec = new BencodeService;
+        foreach ([PHP_INT_MIN, PHP_INT_MAX] as $limit) {
+            $this->assertSame($limit, $codec->decode($codec->encode($limit)));
+        }
+    }
+
+    public function test_duplicate_private_keys_are_rejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (new BencodeService)->decode('d4:infod7:privatei0e7:privatei1eee');
+    }
+
     public function test_it_encodes_scalars_and_lists(): void
     {
         $service = new BencodeService;

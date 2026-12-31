@@ -13,6 +13,7 @@ use App\Services\Metadata\DTO\ExternalMetadataLookup;
 use App\Services\Metadata\DTO\ExternalMetadataResult;
 use App\Services\Metadata\ExternalMetadataConfig;
 use App\Services\Metadata\ExternalMetadataEnrichmentService;
+use App\Support\Torrents\TorrentPayloadFiles;
 use Illuminate\Support\Str;
 
 final class UploadPreflightContextBuilder implements UploadPreflightContextBuilderContract
@@ -204,26 +205,11 @@ final class UploadPreflightContextBuilder implements UploadPreflightContextBuild
      */
     private function extractSizeBytes(array $info): ?int
     {
-        if (isset($info['length']) && is_numeric($info['length'])) {
-            return (int) $info['length'];
-        }
-
-        $files = $info['files'] ?? null;
-        if (! is_array($files) || $files === []) {
+        if (! isset($info['length']) && ! isset($info['files'])) {
             return null;
         }
 
-        $total = 0;
-
-        foreach ($files as $file) {
-            if (! is_array($file) || ! isset($file['length']) || ! is_numeric($file['length'])) {
-                return null;
-            }
-
-            $total += (int) $file['length'];
-        }
-
-        return $total;
+        return TorrentPayloadFiles::stats($info)['size'];
     }
 
     private function asStringOrNull(mixed $value): ?string
