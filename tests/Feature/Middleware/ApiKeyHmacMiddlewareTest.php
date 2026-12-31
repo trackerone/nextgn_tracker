@@ -14,9 +14,10 @@ class ApiKeyHmacMiddlewareTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_legacy_keys_are_disabled_by_default(): void
+    public function test_legacy_settings_are_absent(): void
     {
-        $this->assertFalse(config('security.api.allow_legacy_keys'));
+        $this->assertNull(config('security.api.allow_legacy_keys'));
+        $this->assertNull(config('security.api.hmac_secret'));
     }
 
     public function test_query_is_bound_to_the_exact_request_target(): void
@@ -79,18 +80,22 @@ class ApiKeyHmacMiddlewareTest extends TestCase
             ->assertJson(['message' => 'Unauthorized.']);
     }
 
-    public function test_legacy_global_hmac_signature_format_still_allows_access(): void
+    public function test_global_hmac_cannot_be_reenabled(): void
     {
         config(['security.api.hmac_secret' => 'test-secret', 'security.api.allow_legacy_keys' => true]);
 
         $plainKey = $this->legacyStructuredKey();
-        ApiKey::factory()->withPlainKey($plainKey)->for(User::factory())->create();
+        [, , $prefix, $secret] = explode('_', $plainKey);
+        ApiKey::factory()->for(User::factory())->create([
+            'key_prefix' => $prefix, 'key_hash' => hash('sha256', $secret),
+            'hmac_secret_hash' => null, 'hmac_version' => 'legacy-global',
+        ]);
         $timestamp = (string) now()->getTimestamp();
 
         $response = $this->withHeaders($this->signedHeaders($plainKey, $timestamp, 'test-secret'))
             ->getJson('/api/user');
 
-        $response->assertOk();
+        $response->assertUnauthorized();
     }
 
     public function test_legacy_global_hmac_signature_format_is_rejected_when_legacy_compatibility_is_disabled(): void
@@ -101,7 +106,11 @@ class ApiKeyHmacMiddlewareTest extends TestCase
         ]);
 
         $plainKey = $this->legacyStructuredKey();
-        ApiKey::factory()->withPlainKey($plainKey)->for(User::factory())->create();
+        [, , $prefix, $secret] = explode('_', $plainKey);
+        ApiKey::factory()->for(User::factory())->create([
+            'key_prefix' => $prefix, 'key_hash' => hash('sha256', $secret),
+            'hmac_secret_hash' => null, 'hmac_version' => 'legacy-global',
+        ]);
         $timestamp = (string) now()->getTimestamp();
 
         $this->withHeaders($this->signedHeaders($plainKey, $timestamp, 'test-secret'))
@@ -129,24 +138,22 @@ class ApiKeyHmacMiddlewareTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_legacy_plaintext_key_is_upgraded_on_first_successful_use(): void
+    public function test_plaintext_key_is_rejected_without_upgrade(): void
     {
         config(['security.api.hmac_secret' => 'test-secret', 'security.api.allow_legacy_keys' => true]);
 
         $plainKey = bin2hex(random_bytes(32));
-        $apiKey = ApiKey::factory()->legacyPlaintext($plainKey)->for(User::factory())->create();
+        $apiKey = ApiKey::factory()->state(['key' => $plainKey, 'key_prefix' => null, 'key_hash' => null, 'hmac_secret_hash' => null, 'hmac_version' => 'legacy-global'])->for(User::factory())->create();
         $timestamp = (string) now()->getTimestamp();
 
         $response = $this->withHeaders($this->signedHeaders($plainKey, $timestamp, 'test-secret'))
             ->getJson('/api/user');
 
-        $response->assertOk();
+        $response->assertUnauthorized();
 
         $apiKey->refresh();
-        $this->assertNotSame($plainKey, $apiKey->key);
-        $this->assertSame(ApiKey::hashedAttributesForPlaintext($plainKey)['key_prefix'], $apiKey->key_prefix);
-        $this->assertSame(ApiKey::hashedAttributesForPlaintext($plainKey)['key_hash'], $apiKey->key_hash);
-        $this->assertTrue($apiKey->usesLegacyGlobalHmac());
+        $this->assertSame($plainKey, $apiKey->key);
+        $this->assertNull($apiKey->key_hash);
     }
 
     public function test_legacy_plaintext_key_is_rejected_when_legacy_compatibility_is_disabled(): void
@@ -157,7 +164,7 @@ class ApiKeyHmacMiddlewareTest extends TestCase
         ]);
 
         $plainKey = bin2hex(random_bytes(32));
-        ApiKey::factory()->legacyPlaintext($plainKey)->for(User::factory())->create();
+        ApiKey::factory()->state(['key' => $plainKey, 'key_prefix' => null, 'key_hash' => null, 'hmac_secret_hash' => null, 'hmac_version' => 'legacy-global'])->for(User::factory())->create();
         $timestamp = (string) now()->getTimestamp();
 
         $this->withHeaders($this->signedHeaders($plainKey, $timestamp, 'test-secret'))
@@ -166,39 +173,26 @@ class ApiKeyHmacMiddlewareTest extends TestCase
             ->assertJson(['message' => 'Unauthorized.']);
     }
 
-    public function test_legacy_compatibility_emits_security_telemetry_without_raw_key_data(): void
+    public function test_rejected_plaintext_key_is_redacted_in_security_telemetry(): void
     {
         Log::spy();
         Log::shouldReceive('channel')->with('security')->andReturnSelf();
         config(['security.api.hmac_secret' => 'test-secret', 'security.api.allow_legacy_keys' => true]);
 
         $plainKey = bin2hex(random_bytes(32));
-        $apiKey = ApiKey::factory()->legacyPlaintext($plainKey)->for(User::factory())->create();
+        ApiKey::factory()->state(['key' => $plainKey, 'key_prefix' => null, 'key_hash' => null, 'hmac_secret_hash' => null, 'hmac_version' => 'legacy-global'])->for(User::factory())->create();
         $timestamp = (string) now()->getTimestamp();
 
         $this->withHeaders($this->signedHeaders($plainKey, $timestamp, 'test-secret'))
             ->getJson('/api/user')
-            ->assertOk();
+            ->assertUnauthorized();
 
         Log::shouldHaveReceived('channel')->with('security')->atLeast()->once();
         Log::shouldHaveReceived('warning')
-            ->withArgs(function (string $message, array $context) use ($apiKey, $plainKey): bool {
-                if (! isset($context['event_type'], $context['api_key_id'], $context['mode'])) {
-                    return false;
-                }
-
-                if (! in_array($context['event_type'], ['api_hmac_legacy_plaintext_usage', 'api_hmac_legacy_global_usage'], true)) {
-                    return false;
-                }
-
-                if ((int) $context['api_key_id'] !== $apiKey->getKey()) {
-                    return false;
-                }
-
-                return $context['mode'] !== '' && ! str_contains($message, $plainKey);
-            })
-            ->atLeast()
-            ->times(2);
+            ->withArgs(function (string $message, array $context) use ($plainKey): bool {
+                return $context['event_type'] === 'api_hmac_unknown_key_prefix'
+                    && ! str_contains($message.json_encode($context, JSON_THROW_ON_ERROR), $plainKey);
+            })->once();
     }
 
     public function test_old_timestamp_is_rejected(): void
@@ -305,13 +299,13 @@ class ApiKeyHmacMiddlewareTest extends TestCase
             ->assertJson(['message' => 'Unauthorized.']);
     }
 
-    public function test_legacy_plaintext_key_counter_reports_remaining_keys(): void
+    public function test_unhashed_key_counter_reports_remaining_keys(): void
     {
-        ApiKey::factory()->legacyPlaintext(bin2hex(random_bytes(32)))->for(User::factory())->create();
-        ApiKey::factory()->legacyPlaintext(bin2hex(random_bytes(32)))->for(User::factory())->create();
+        ApiKey::factory()->state(['key' => bin2hex(random_bytes(32)), 'key_hash' => null])->for(User::factory())->create();
+        ApiKey::factory()->state(['key' => bin2hex(random_bytes(32)), 'key_hash' => null])->for(User::factory())->create();
         ApiKey::factory()->withPlainKey(ApiKey::generateKey())->for(User::factory())->create();
 
-        $this->assertSame(2, ApiKey::countLegacyPlaintextKeys());
+        $this->assertSame(2, ApiKey::countUnhashedKeys());
     }
 
     public function test_same_request_with_different_nonce_is_accepted(): void

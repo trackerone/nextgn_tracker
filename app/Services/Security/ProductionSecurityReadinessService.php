@@ -13,7 +13,7 @@ final class ProductionSecurityReadinessService
      */
     public function evaluate(): array
     {
-        $legacyPlaintextKeys = ApiKey::countLegacyPlaintextKeys();
+        $unhashedKeys = ApiKey::countUnhashedKeys();
 
         $sender = (string) config('mail.from.address');
         $host = trim((string) config('mail.mailers.smtp.host'));
@@ -63,11 +63,6 @@ final class ProductionSecurityReadinessService
                 details: 'APP_DEBUG must be false in production.'
             ),
             $this->check(
-                label: 'Legacy API keys are disabled',
-                passed: (bool) config('security.api.allow_legacy_keys', true) === false,
-                details: 'Set SECURITY_API_ALLOW_LEGACY_KEYS=false.'
-            ),
-            $this->check(
                 label: 'HMAC allowed skew is 120 seconds or less',
                 passed: (int) config('security.api.allowed_time_skew_seconds', 120) <= 120,
                 details: sprintf(
@@ -76,9 +71,9 @@ final class ProductionSecurityReadinessService
                 )
             ),
             $this->check(
-                label: 'No legacy plaintext API keys remain',
-                passed: $legacyPlaintextKeys === 0,
-                details: sprintf('Found %d legacy plaintext API key(s). Rotate or migrate them before production exposure.', $legacyPlaintextKeys)
+                label: 'All API keys are hashed',
+                passed: $unhashedKeys === 0,
+                details: sprintf('Found %d unhashed API key(s). Revoke them before production exposure.', $unhashedKeys)
             ),
         ];
 

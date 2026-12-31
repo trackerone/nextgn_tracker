@@ -15,7 +15,6 @@ beforeEach(function (): void {
     config()->set('mail.mailers.smtp.host', 'smtp.example.org');
     config()->set('app.debug', false);
     config()->set('security.production_hardening_enabled', true);
-    config()->set('security.api.allow_legacy_keys', false);
     config()->set('security.api.allowed_time_skew_seconds', 120);
 });
 
@@ -33,22 +32,14 @@ it('fails when app debug is enabled', function (): void {
         ->assertExitCode(SymfonyCommand::FAILURE);
 });
 
-it('fails when legacy api keys are allowed', function (): void {
-    config()->set('security.api.allow_legacy_keys', true);
-
-    artisan('nextgn:production-check')
-        ->expectsOutputToContain('Legacy API keys are disabled')
-        ->assertExitCode(SymfonyCommand::FAILURE);
-});
-
-it('fails when legacy plaintext keys remain', function (): void {
+it('fails when unhashed keys remain', function (): void {
     ApiKey::factory()
         ->for(User::factory())
-        ->legacyPlaintext('legacy-plain-key-for-readiness-test')
+        ->state(['key' => 'invalid-plaintext', 'key_hash' => null])
         ->create();
 
     artisan('nextgn:production-check')
-        ->expectsOutputToContain('No legacy plaintext API keys remain')
+        ->expectsOutputToContain('All API keys are hashed')
         ->assertExitCode(SymfonyCommand::FAILURE);
 });
 

@@ -74,16 +74,13 @@ class ApiKey extends Model
     {
         $parsed = self::parseStructuredKey($plainKey);
 
-        if ($parsed !== null) {
-            return [
-                'key_prefix' => $parsed['prefix'],
-                'key_hash' => self::hashSecret($parsed['key_secret']),
-            ];
+        if ($parsed === null) {
+            throw new \InvalidArgumentException('Malformed API key.');
         }
 
         return [
-            'key_prefix' => self::legacyPrefix($plainKey),
-            'key_hash' => self::hashSecret($plainKey),
+            'key_prefix' => $parsed['prefix'],
+            'key_hash' => self::hashSecret($parsed['key_secret']),
         ];
     }
 
@@ -95,11 +92,7 @@ class ApiKey extends Model
         $hmacSecret = self::hmacSigningSecretForPlaintext($plainKey);
 
         if ($hmacSecret === null) {
-            return [
-                'hmac_secret_hash' => '',
-                'hmac_secret_fingerprint' => '',
-                'hmac_version' => 'legacy-global',
-            ];
+            throw new \InvalidArgumentException('Missing per-key signing secret.');
         }
 
         $secretHash = self::hashSecret($hmacSecret);
@@ -118,44 +111,35 @@ class ApiKey extends Model
 
     public static function findForPlaintext(string $plainKey): ?self
     {
-        $attributes = self::hashedAttributesForPlaintext($plainKey);
+        $parsed = self::parseStructuredKey($plainKey);
+        if ($parsed === null) {
+            return null;
+        }
+        $hash = self::hashSecret($parsed['key_secret']);
 
         /** @var iterable<self> $apiKeys */
         $apiKeys = self::query()
-            ->where('key_prefix', $attributes['key_prefix'])
+            ->where('key_prefix', $parsed['prefix'])
+            ->where('hmac_version', 'per-key')
             ->get();
 
         foreach ($apiKeys as $apiKey) {
-            if (is_string($apiKey->key_hash) && hash_equals($apiKey->key_hash, $attributes['key_hash'])) {
+            if (is_string($apiKey->key_hash) && hash_equals($apiKey->key_hash, $hash)) {
                 return $apiKey;
             }
         }
 
-        // TODO: Remove this plaintext compatibility lookup after deployed keys have
-        // been migrated or rotated. Successful authentication upgrades legacy keys.
-        /** @var self|null $legacyApiKey */
-        $legacyApiKey = self::legacyPlaintextQuery()
-            ->where('key', $plainKey)
-            ->first();
-
-        return $legacyApiKey;
+        return null;
     }
 
-    public static function legacyPlaintextQuery()
+    public static function countUnhashedKeys(): int
     {
-        return self::query()->whereNull('key_hash');
+        return self::query()->whereNull('key_hash')->count();
     }
 
-    public static function countLegacyPlaintextKeys(): int
+    public static function prefixForPlaintext(string $plainKey): ?string
     {
-        return self::legacyPlaintextQuery()->count();
-    }
-
-    public static function prefixForPlaintext(string $plainKey): string
-    {
-        $parsed = self::parseStructuredKey($plainKey);
-
-        return $parsed['prefix'] ?? self::legacyPrefix($plainKey);
+        return self::parseStructuredKey($plainKey)['prefix'] ?? null;
     }
 
     public static function hmacSigningSecretForPlaintext(string $plainKey): ?string
@@ -163,28 +147,6 @@ class ApiKey extends Model
         $parsed = self::parseStructuredKey($plainKey);
 
         return $parsed['hmac_secret'] ?? null;
-    }
-
-    public function upgradeFromPlaintextIfNeeded(string $plainKey): void
-    {
-        if ($this->key_hash !== null) {
-            return;
-        }
-
-        $this->forceFill([
-            'key' => self::storageKeyForPlaintext($plainKey),
-            ...self::hashedAttributesForPlaintext($plainKey),
-        ])->save();
-    }
-
-    public function usesLegacyGlobalHmac(): bool
-    {
-        return ($this->hmac_version === 'legacy-global') || $this->hmac_secret_hash === null || $this->hmac_secret_hash === '';
-    }
-
-    public function usesLegacyPlaintextStorage(): bool
-    {
-        return $this->key_hash === null;
     }
 
     public function hmacSecretMatchesPlaintext(string $plainKey): bool
@@ -204,29 +166,19 @@ class ApiKey extends Model
     }
 
     /**
-     * @return array{prefix: string, key_secret: string, hmac_secret?: string}|null
+     * @return array{prefix: string, key_secret: string, hmac_secret: string}|null
      */
     private static function parseStructuredKey(string $plainKey): ?array
     {
         $matches = [];
-        if (preg_match('/^ngn_[a-z]+_([a-f0-9]{8})_([a-f0-9]{64})(?:_([a-f0-9]{64}))?$/', $plainKey, $matches) !== 1) {
+        if (preg_match('/^ngn_'.self::KEY_ENVIRONMENT.'_([a-f0-9]{8})_([a-f0-9]{64})_([a-f0-9]{64})$/D', $plainKey, $matches) !== 1) {
             return null;
         }
 
-        $parsed = [
+        return [
             'prefix' => $matches[1],
             'key_secret' => $matches[2],
+            'hmac_secret' => $matches[3],
         ];
-
-        if (isset($matches[3])) {
-            $parsed['hmac_secret'] = $matches[3];
-        }
-
-        return $parsed;
-    }
-
-    private static function legacyPrefix(string $plainKey): string
-    {
-        return substr(hash('sha256', $plainKey), 0, 8);
     }
 }

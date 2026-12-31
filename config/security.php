@@ -129,8 +129,6 @@ return [
     'production_hardening_enabled' => (bool) env('NEXTGN_PRODUCTION_HARDENING', false),
 
     'api' => [
-        'allow_legacy_keys' => (bool) env('SECURITY_API_ALLOW_LEGACY_KEYS', false),
-        'hmac_secret' => env('API_HMAC_SECRET'),
         'allowed_time_skew_seconds' => (int) env('API_ALLOWED_TIME_SKEW', 120),
         'default_rate_limit' => env('API_DEFAULT_RATE_LIMIT', env('SECURITY_RATE_LIMIT_API', '60,1')),
     ],
