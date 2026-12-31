@@ -116,7 +116,7 @@ final class ScrapeController extends Controller
             return false;
         }
 
-        return $user->isStaff() || (bool) $torrent->is_visible;
+        return \App\Services\PermissionService::allow($user, 'torrent.hidden') || (bool) $torrent->is_visible;
     }
 
     /**

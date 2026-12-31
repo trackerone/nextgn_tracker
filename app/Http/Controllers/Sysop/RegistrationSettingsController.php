@@ -45,6 +45,10 @@ final class RegistrationSettingsController extends Controller
             ]);
         });
 
+        if (! \App\Services\PermissionService::allow($request->user(), 'permissions.manage')) {
+            return back()->with('status', 'Registration policy updated.');
+        }
+
         return redirect()->to(route('sysop.permissions.index', ['section' => 'invitations']).'#invitations')
             ->with('status', 'Registration policy updated. The new mode applies immediately.');
     }

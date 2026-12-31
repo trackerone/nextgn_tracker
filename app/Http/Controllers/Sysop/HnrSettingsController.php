@@ -43,8 +43,6 @@ final class HnrSettingsController extends Controller
             'warning_interval_days' => ['required', 'integer', 'min:1', 'max:365'],
             'warning_decay_days' => ['required', 'integer', 'gte:warning_interval_days', 'max:730'],
             'warnings_before_restriction' => ['required', 'integer', 'min:1', 'max:10'],
-            'exempt_staff' => ['required', 'boolean'],
-            'exempt_uploaders' => ['required', 'boolean'],
         ]);
         $previous = $settings->values();
         DB::transaction(function () use ($data, $previous, $repository, $audit): void {

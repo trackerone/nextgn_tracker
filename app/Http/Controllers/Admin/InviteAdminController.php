@@ -48,7 +48,7 @@ class InviteAdminController extends Controller
             $validated['notes'] ?? null,
         );
 
-        $destination = $request->user()?->isSysop()
+        $destination = \App\Services\PermissionService::allow($request->user(), 'permissions.manage')
             ? route('sysop.permissions.index', ['section' => 'invitations']).'#invitations'
             : route('admin.invites.index');
 

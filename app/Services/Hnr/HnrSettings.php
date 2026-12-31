@@ -18,8 +18,6 @@ final class HnrSettings
         'warning_interval_days' => 31,
         'warning_decay_days' => 62,
         'warnings_before_restriction' => 3,
-        'exempt_staff' => true,
-        'exempt_uploaders' => true,
     ];
 
     public function __construct(private readonly SiteSettingsRepository $settings) {}
@@ -47,9 +45,6 @@ final class HnrSettings
 
     public function exempt(User $user): bool
     {
-        $values = $this->values();
-
-        return ($values['exempt_staff'] && $user->isStaff())
-            || ($values['exempt_uploaders'] && $user->resolveRoleIdentifier() === User::ROLE_UPLOADER);
+        return \App\Services\PermissionService::allow($user, 'hnr.exempt');
     }
 }

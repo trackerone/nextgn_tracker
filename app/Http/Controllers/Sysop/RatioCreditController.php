@@ -17,9 +17,22 @@ use Illuminate\Validation\ValidationException;
 
 final class RatioCreditController extends Controller
 {
-    public function index(Request $request): RedirectResponse
+    public function index(Request $request, UserRatioBalance $balances): RedirectResponse|\Illuminate\Contracts\View\View
     {
         $identifier = trim((string) $request->query('user', ''));
+        if (! \App\Services\PermissionService::allow($request->user(), 'permissions.manage')) {
+            $target = $identifier === '' ? null : (ctype_digit($identifier)
+                ? User::query()->find((int) $identifier)
+                : User::query()->where('email', $identifier)->first());
+
+            return view('sysop.permissions.credit-manager', [
+                'identifier' => $identifier,
+                'target' => $target,
+                'balance' => $target ? $balances->totals($target) : null,
+                'defaults' => $balances->registrationDefaults(),
+            ]);
+        }
+
         $query = $identifier !== '' ? ['user' => $identifier] : [];
 
         return redirect()->to(route('sysop.permissions.index', $query).'#balances');
@@ -59,7 +72,7 @@ final class RatioCreditController extends Controller
             ]);
         });
 
-        return redirect()->to(route('sysop.permissions.index', ['section' => 'balances']).'#balances')
+        return redirect()->to(route(\App\Services\PermissionService::allow($request->user(), 'permissions.manage') ? 'sysop.permissions.index' : 'sysop.ratio-credits.index', ['section' => 'balances']).'#balances')
             ->with('status', 'Starting credits updated for future registrations only.');
     }
 
@@ -93,7 +106,7 @@ final class RatioCreditController extends Controller
             $audit,
         );
 
-        return redirect()->to(route('sysop.permissions.index', ['user' => $user->id, 'section' => 'balances']).'#balances')
+        return redirect()->to(route(\App\Services\PermissionService::allow($request->user(), 'permissions.manage') ? 'sysop.permissions.index' : 'sysop.ratio-credits.index', ['user' => $user->id, 'section' => 'balances']).'#balances')
             ->with('status', 'Ratio credit adjustment saved and audited.');
     }
 }

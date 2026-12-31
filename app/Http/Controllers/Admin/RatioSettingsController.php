@@ -26,7 +26,7 @@ class RatioSettingsController extends Controller
 
     public function edit(Request $request): View|RedirectResponse
     {
-        if ($request->user()?->isSysop()) {
+        if (\App\Services\PermissionService::allow($request->user(), 'permissions.manage')) {
             return Redirect::to(route('sysop.permissions.index').'#class-thresholds');
         }
 
@@ -82,7 +82,7 @@ class RatioSettingsController extends Controller
         $tenure = null;
 
         // Optional tenure controls may only be updated by Sysop.
-        if ($request->user()?->isSysop() && $request->has('tenure_enabled')) {
+        if (\App\Services\PermissionService::allow($request->user(), 'admin.credits') && $request->has('tenure_enabled')) {
             $tenure = $request->validate([
                 'tenure_enabled' => ['required', 'boolean'],
                 'user_min_months' => ['required', 'integer', 'min:0', 'max:1200'],
@@ -127,7 +127,7 @@ class RatioSettingsController extends Controller
 
         $this->ratioSettings->flush();
 
-        $destination = $request->user()?->isSysop()
+        $destination = \App\Services\PermissionService::allow($request->user(), 'permissions.manage')
             ? route('sysop.permissions.index').'#class-thresholds'
             : route('admin.settings.ratio.edit');
 

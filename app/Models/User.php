@@ -290,11 +290,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->role === self::ROLE_SYSOP;
     }
 
-    public function isLogViewer(): bool
-    {
-        return $this->isAdmin() || $this->isSysop();
-    }
-
     public function isBanned(): bool
     {
         return (bool) $this->is_banned;
@@ -308,11 +303,6 @@ class User extends Authenticatable implements MustVerifyEmail
     public function roleLevel(): int
     {
         return RoleLevel::levelForUser($this);
-    }
-
-    public function hasLevelAtLeast(int $minimumLevel): bool
-    {
-        return $this->roleLevel() >= $minimumLevel;
     }
 
     public function ensurePasskey(): string

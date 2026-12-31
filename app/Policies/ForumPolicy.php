@@ -6,17 +6,17 @@ namespace App\Policies;
 
 use App\Models\Forum;
 use App\Models\User;
-use App\Support\Roles\RoleLevel;
+use App\Services\PermissionService;
 
 final class ForumPolicy
 {
     public function create(User $user): bool
     {
-        return $user->hasLevelAtLeast(RoleLevel::MODERATOR_LEVEL);
+        return PermissionService::allow($user, 'forum.create');
     }
 
     public function startThread(User $user, Forum $forum): bool
     {
-        return $user->hasVerifiedEmail();
+        return $user->hasVerifiedEmail() && PermissionService::allow($user, 'forum.post');
     }
 }

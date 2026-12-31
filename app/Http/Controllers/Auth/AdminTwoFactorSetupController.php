@@ -108,7 +108,7 @@ final class AdminTwoFactorSetupController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user instanceof User && $user->isAdmin(), 403);
+        abort_unless($user instanceof User && \App\Services\PermissionService::requiresAdminTwoFactor($user), 403);
 
         return $user;
     }

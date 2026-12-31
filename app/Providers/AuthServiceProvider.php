@@ -15,7 +15,6 @@ use App\Policies\MessagePolicy;
 use App\Policies\PostPolicy;
 use App\Policies\TopicPolicy;
 use App\Policies\TorrentPolicy;
-use App\Support\Roles\RoleLevel;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 
@@ -36,32 +35,9 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
-        Gate::before(static function (?User $user): ?bool {
-            if ($user === null) {
-                return null;
-            }
-
-            return RoleLevel::atLeast($user, RoleLevel::SYSOP_LEVEL) ? true : null;
-        });
-
-        Gate::define('isAdmin', static function (User $user): bool {
-            return RoleLevel::atLeast($user, RoleLevel::ADMIN_LEVEL);
-        });
-
-        Gate::define('isModerator', static function (User $user): bool {
-            return RoleLevel::atLeast($user, RoleLevel::MODERATOR_LEVEL);
-        });
-
-        Gate::define('isUploader', static function (User $user): bool {
-            return RoleLevel::atLeast($user, RoleLevel::UPLOADER_LEVEL);
-        });
-
-        Gate::define('isUser', static function (User $user): bool {
-            return RoleLevel::atLeast($user, RoleLevel::USER_LEVEL);
-        });
-
-        Gate::define('view-logs', static function (User $user): bool {
-            return $user->isLogViewer();
-        });
+        Gate::before(static fn (User $user): ?bool => $user->isBanned() || $user->isDisabled() ? false : null);
+        foreach (['isAdmin' => 'admin.access', 'isModerator' => 'moderation.view', 'isUploader' => 'torrent.upload', 'isUser' => 'account.access', 'view-logs' => 'admin.logs'] as $ability => $key) {
+            Gate::define($ability, static fn (User $user): bool => \App\Services\PermissionService::allow($user, $key));
+        }
     }
 }

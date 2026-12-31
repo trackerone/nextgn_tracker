@@ -41,68 +41,14 @@ return [
         'setup_authorization_ttl_seconds' => 600,
     ],
 
-    'roles' => [
-        'sysop',
-        'admin',
-        'moderator',
-        'uploader',
-        'power_user',
-        'user',
-        'newbie',
-        'guest',
-    ],
-
-    'permissions' => [
-        'admin.access',
-        'admin.manage.users',
-        'torrent.upload',
-        'torrent.browse',
-        'torrent.download',
-        'rss.access',
-        'watch.access',
-        'invites.create',
-        'torrent.edit',
-        'torrent.delete',
-        'comment.post',
-        'comment.delete',
-        'api.access',
-    ],
-
     'role_permissions' => [
-        'sysop' => [
-            'torrent.browse', 'torrent.download', 'rss.access', 'watch.access',
-            'admin.access', 'admin.manage.users', 'torrent.upload', 'torrent.edit',
-            'torrent.delete', 'forum.access', 'messages.access', 'invites.create', 'comment.post',
-            'comment.delete', 'api.access',
-        ],
-        'admin' => [
-            'torrent.browse', 'torrent.download', 'rss.access', 'watch.access',
-            'admin.access', 'admin.manage.users', 'torrent.upload', 'torrent.edit',
-            'torrent.delete', 'forum.access', 'messages.access', 'invites.create', 'comment.post',
-            'comment.delete', 'api.access',
-        ],
-        'moderator' => [
-            'torrent.browse', 'torrent.download', 'rss.access', 'watch.access',
-            'torrent.upload', 'torrent.edit', 'torrent.delete', 'forum.access',
-            'messages.access', 'invites.create', 'comment.delete', 'api.access',
-        ],
-        'uploader' => [
-            'torrent.browse', 'torrent.download', 'rss.access', 'watch.access',
-            'torrent.upload', 'forum.access', 'messages.access', 'comment.post', 'api.access',
-        ],
-        'power_user' => [
-            'torrent.browse', 'torrent.download', 'rss.access', 'watch.access',
-            'forum.access', 'messages.access', 'comment.post', 'api.access',
-        ],
-        'user' => [
-            'torrent.browse', 'torrent.download', 'rss.access', 'watch.access',
-            'forum.access', 'messages.access', 'comment.post', 'api.access',
-        ],
-        'newbie' => [
-            'torrent.browse', 'torrent.download', 'rss.access', 'watch.access',
-            'api.access',
-        ],
-        'guest' => [],
+        'newbie' => ['torrent.browse', 'torrent.download', 'tracker.access', 'rss.access', 'watch.access', 'account.access', 'profile.view', 'api.access', 'invites.own'],
+        'user' => ['forum.access', 'forum.post', 'comment.post', 'torrent.browse', 'torrent.download', 'tracker.access', 'rss.access', 'watch.access', 'account.access', 'profile.view', 'messages.access', 'api.access', 'invites.own'],
+        'power_user' => ['forum.access', 'forum.post', 'comment.post', 'torrent.browse', 'torrent.download', 'tracker.access', 'rss.access', 'watch.access', 'account.access', 'profile.view', 'messages.access', 'api.access', 'invites.own'],
+        'uploader' => ['forum.access', 'forum.post', 'comment.post', 'torrent.browse', 'torrent.download', 'tracker.access', 'torrent.upload', 'torrent.own', 'rss.access', 'watch.access', 'account.access', 'profile.view', 'messages.access', 'api.access', 'invites.own', 'hnr.exempt'],
+        'moderator' => ['forum.access', 'forum.post', 'forum.lock_pin', 'forum.moderate', 'comment.post', 'comment.delete', 'torrent.browse', 'torrent.download', 'tracker.access', 'torrent.upload', 'torrent.own', 'rss.access', 'watch.access', 'account.access', 'profile.view', 'messages.access', 'api.access', 'invites.own', 'invites.create', 'invites.manage', 'moderation.view', 'moderation.approve', 'moderation.reject', 'torrent.edit', 'torrent.delete', 'torrent.hidden', 'torrent.banned_announce', 'feedback.manage', 'ratio.exempt', 'hnr.exempt'],
+        'admin' => ['forum.access', 'forum.post', 'forum.create', 'forum.lock_pin', 'forum.moderate', 'forum.delete_topic', 'comment.post', 'comment.delete', 'torrent.browse', 'torrent.download', 'tracker.access', 'torrent.upload', 'torrent.own', 'rss.access', 'watch.access', 'account.access', 'profile.view', 'messages.access', 'api.access', 'users.manage', 'users.assign_role', 'invites.own', 'invites.create', 'invites.manage', 'invites.revoke_any', 'moderation.view', 'moderation.approve', 'moderation.reject', 'torrent.edit', 'torrent.delete', 'torrent.hidden', 'torrent.banned_announce', 'feedback.manage', 'admin.access', 'admin.logs', 'admin.metadata', 'admin.ratio', 'system.lockdown', 'ratio.exempt', 'hnr.exempt'],
+        'sysop' => ['forum.access', 'forum.post', 'forum.create', 'forum.lock_pin', 'forum.moderate', 'forum.delete_topic', 'comment.post', 'comment.delete', 'torrent.browse', 'torrent.download', 'tracker.access', 'torrent.upload', 'torrent.own', 'rss.access', 'watch.access', 'account.access', 'profile.view', 'messages.access', 'api.access', 'users.manage', 'users.rename_admin', 'users.assign_role', 'users.access', 'invites.own', 'invites.create', 'invites.manage', 'invites.revoke_any', 'moderation.view', 'moderation.approve', 'moderation.reject', 'torrent.edit', 'torrent.delete', 'torrent.block', 'torrent.hidden', 'torrent.banned_announce', 'feedback.manage', 'admin.access', 'admin.logs', 'admin.catalog', 'admin.metadata', 'admin.ratio', 'admin.credits', 'admin.hnr', 'admin.registration', 'system.settings', 'system.operations', 'system.lockdown', 'ratio.exempt', 'hnr.exempt', 'permissions.manage'],
     ],
 
     'rate_limits' => [

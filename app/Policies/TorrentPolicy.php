@@ -33,7 +33,7 @@ class TorrentPolicy
         }
 
         if ($this->canAccessModeration($user)
-            || $torrent->user_id === $user->id
+            || ($torrent->user_id === $user->id && PermissionService::allow($user, 'torrent.own'))
             || ($torrent->status->value === Torrent::STATUS_PENDING && TorrentModerationDelegation::canView($user))
         ) {
             return Response::allow();
@@ -94,25 +94,25 @@ class TorrentPolicy
 
     public function update(User $user, Torrent $torrent): bool
     {
-        if ($this->canAccessModeration($user)) {
+        if (PermissionService::allow($user, 'torrent.edit')) {
             return true;
         }
 
-        return $torrent->user_id === $user->id && ! $torrent->isSoftDeleted();
+        return PermissionService::allow($user, 'torrent.own') && $torrent->user_id === $user->id && ! $torrent->isSoftDeleted();
     }
 
     public function delete(User $user, Torrent $torrent): bool
     {
-        return $this->canAccessModeration($user);
+        return PermissionService::allow($user, 'torrent.delete');
     }
 
     public function moderate(User $user, Torrent $torrent): bool
     {
-        return $this->canAccessModeration($user);
+        return PermissionService::allow($user, 'torrent.delete');
     }
 
     private function canAccessModeration(User $user): bool
     {
-        return $user->isStaff();
+        return PermissionService::allow($user, 'torrent.hidden');
     }
 }

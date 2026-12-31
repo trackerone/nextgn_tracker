@@ -37,6 +37,10 @@ final class PasskeyUserResolver
             return AnnounceResult::failure(__('tracker.invalid_passkey'));
         }
 
+        if (! \App\Services\PermissionService::allow($user, 'tracker.access')) {
+            return AnnounceResult::failure(__('tracker.invalid_passkey'));
+        }
+
         return $user;
     }
 }

@@ -244,7 +244,7 @@
                     </div>
                 </section>
             @endif
-            @can('moderate', $torrent)
+            @can('viewModerationItem', $torrent)
                 <details class="mt-5 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
                     <summary class="cursor-pointer text-sm font-semibold text-slate-200">Staff moderation</summary>
                     <section class="mt-4" aria-label="Staff review context">
@@ -321,7 +321,7 @@
                 </details>
             @endcan
         </div>
-        @if (auth()->user()?->isSysop() && ($metadataSourceOptions ?? []) !== [])
+        @if (\App\Services\PermissionService::allow(auth()->user(), 'system.settings') && ($metadataSourceOptions ?? []) !== [])
             <section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
                 <form method="POST" action="{{ route('sysop.torrents.metadata-source', ['torrent' => $torrent->id]) }}" class="flex flex-wrap items-end gap-3">
                     @csrf

@@ -6,39 +6,40 @@ namespace App\Policies;
 
 use App\Models\Topic;
 use App\Models\User;
-use App\Support\Roles\RoleLevel;
+use App\Services\PermissionService;
 
 class TopicPolicy
 {
     public function view(?User $user, Topic $topic): bool
     {
-        return true;
+        return PermissionService::allow($user, 'forum.access');
     }
 
     public function create(?User $user): bool
     {
         return $user !== null
-            && $user->hasLevelAtLeast(RoleLevel::ADMIN_LEVEL);
+            && $user->hasVerifiedEmail()
+            && PermissionService::allow($user, 'forum.post');
     }
 
     public function update(User $user, Topic $topic): bool
     {
-        return $user->getKey() === $topic->user_id
-            || $user->hasLevelAtLeast(RoleLevel::MODERATOR_LEVEL);
+        return ($user->getKey() === $topic->user_id && PermissionService::allow($user, 'forum.post'))
+            || PermissionService::allow($user, 'forum.moderate');
     }
 
     public function delete(User $user, Topic $topic): bool
     {
-        return $user->hasLevelAtLeast(RoleLevel::ADMIN_LEVEL);
+        return PermissionService::allow($user, 'forum.delete_topic');
     }
 
     public function lock(User $user, Topic $topic): bool
     {
-        return $user->hasLevelAtLeast(RoleLevel::MODERATOR_LEVEL);
+        return PermissionService::allow($user, 'forum.lock_pin');
     }
 
     public function pin(User $user, Topic $topic): bool
     {
-        return $user->hasLevelAtLeast(RoleLevel::MODERATOR_LEVEL);
+        return PermissionService::allow($user, 'forum.lock_pin');
     }
 }

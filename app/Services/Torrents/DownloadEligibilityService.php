@@ -20,11 +20,11 @@ final class DownloadEligibilityService
             return DownloadEligibilityDecision::allow(DownloadEligibilityDecision::REASON_APPROVED_TORRENT);
         }
 
-        if ((int) $torrent->user_id === (int) $user->getKey()) {
+        if (\App\Services\PermissionService::allow($user, 'torrent.own') && (int) $torrent->user_id === (int) $user->getKey()) {
             return DownloadEligibilityDecision::allow(DownloadEligibilityDecision::REASON_UPLOADER_OWNERSHIP);
         }
 
-        if ($user->isStaff()) {
+        if (\App\Services\PermissionService::allow($user, 'torrent.hidden')) {
             return DownloadEligibilityDecision::allow(DownloadEligibilityDecision::REASON_STAFF_BYPASS);
         }
 

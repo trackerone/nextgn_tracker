@@ -27,7 +27,7 @@ final class TorrentPolicyTest extends TestCase
 
     public function test_view_policy(): void
     {
-        $uploader = User::factory()->create();
+        $uploader = User::factory()->create(['role' => User::ROLE_UPLOADER]);
         $otherUser = User::factory()->create();
         $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
 
@@ -51,7 +51,7 @@ final class TorrentPolicyTest extends TestCase
 
     public function test_download_policy(): void
     {
-        $uploader = User::factory()->create();
+        $uploader = User::factory()->create(['role' => User::ROLE_UPLOADER]);
         $otherUser = User::factory()->create();
         $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
 
@@ -90,7 +90,7 @@ final class TorrentPolicyTest extends TestCase
 
     public function test_download_policy_telemetry_is_not_emitted_for_allowed_paths(): void
     {
-        $uploader = User::factory()->create();
+        $uploader = User::factory()->create(['role' => User::ROLE_UPLOADER]);
         $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
         $approved = Torrent::factory()->create();
         $pending = Torrent::factory()->create([
@@ -148,7 +148,7 @@ final class TorrentPolicyTest extends TestCase
 
     public function test_update_delete_and_moderate_policy(): void
     {
-        $uploader = User::factory()->create();
+        $uploader = User::factory()->create(['role' => User::ROLE_UPLOADER]);
         $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
         $torrent = Torrent::factory()->create([
             'user_id' => $uploader->id,

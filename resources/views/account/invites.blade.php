@@ -64,7 +64,7 @@
                                 @endphp
                                 <tr class="hover:bg-slate-800/50">
                                     <td class="px-4 py-3"><code class="rounded bg-slate-950 px-2 py-1 text-slate-200">{{ $invite->code }}</code>
-                                    @if (!$invite->isExpired() && $invite->hasRemainingUses() && (auth()->user()->isAdmin() || (int) $invite->inviter_user_id === auth()->id()))
+                                    @if (!$invite->isExpired() && $invite->hasRemainingUses() && (\App\Services\PermissionService::allow(auth()->user(), 'invites.revoke_any') || (int) $invite->inviter_user_id === auth()->id()))
                                         <form method="POST" action="{{ route('account.invites.revoke', $invite) }}">
                                             @csrf
                                             <button class="mt-2 text-sm text-red-300 underline" type="submit">Revoke invitation</button>

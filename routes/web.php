@@ -163,11 +163,11 @@ Route::get('/users/{user:public_slug}', [UserProfileController::class, 'show'])
 | ROLE ACCESS TEST ENDPOINTS
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'role.level:admin', $adminThrottle])
+Route::middleware(['auth', $adminThrottle])
     ->get('/admin', DashboardController::class)
     ->name('demo.admin');
 
-Route::middleware(['auth', 'role.level:mod'])
+Route::middleware(['auth'])
     ->get('/mod', static fn () => response()->json(['message' => 'Moderator area']))
     ->name('demo.mod');
 
@@ -176,7 +176,7 @@ Route::middleware(['auth', 'role.level:mod'])
 | ADMIN
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'role.level:admin', $adminThrottle])->group(function (): void {
+Route::middleware(['auth', $adminThrottle])->group(function (): void {
     Route::view('/admin/discovery', 'admin.discovery')->name('admin.discovery');
     Route::get('/admin/settings/ratio', [RatioSettingsController::class, 'edit'])
         ->name('admin.settings.ratio.edit');
@@ -187,13 +187,13 @@ Route::middleware(['auth', 'role.level:admin', $adminThrottle])->group(function 
 });
 
 // Staff may review all invitations; issuance is separately delegated by Sysop.
-Route::middleware(['auth', 'staff', $adminThrottle])->group(function (): void {
+Route::middleware(['auth', $adminThrottle])->group(function (): void {
     Route::get('/admin/invites', [InviteAdminController::class, 'index'])->name('admin.invites.index');
     Route::post('/admin/invites', [InviteAdminController::class, 'store'])
         ->middleware('permission:invites.create')->name('admin.invites.store');
 });
 
-Route::middleware(['auth', 'staff', 'can:view-logs', $adminThrottle])
+Route::middleware(['auth', $adminThrottle])
     ->prefix('admin/logs')
     ->name('admin.logs.')
     ->group(function (): void {
@@ -203,7 +203,7 @@ Route::middleware(['auth', 'staff', 'can:view-logs', $adminThrottle])
         Route::get('/security/{event}', [SecurityEventController::class, 'show'])->name('security.show');
     });
 
-Route::middleware(['auth', 'role.level:sysop', $adminThrottle])->prefix('sysop')->name('sysop.')->group(function (): void {
+Route::middleware(['auth', $adminThrottle])->prefix('sysop')->name('sysop.')->group(function (): void {
     Route::post('/access', \App\Http\Controllers\Sysop\AccessController::class)->name('access');
     Route::post('/torrents/{torrent:id}/metadata-source', TorrentMetadataSourceController::class)
         ->whereNumber('torrent')->name('torrents.metadata-source');
@@ -237,7 +237,7 @@ Route::middleware(['auth', 'role.level:sysop', $adminThrottle])->prefix('sysop')
     Route::get('/logs', LogCenterController::class)->name('logs.index');
     Route::post('/operations/runtime-jobs/toggle', RuntimeJobToggleController::class)->name('operations.runtime-jobs.toggle');
 });
-Route::middleware(['auth', 'staff', 'can:isAdmin', $adminThrottle])->group(function (): void {
+Route::middleware(['auth', $adminThrottle])->group(function (): void {
     Route::get('/admin/users', [UserNameController::class, 'index'])->name('admin.users.index');
     Route::patch('/admin/users/{user}/name', [UserNameController::class, 'update'])
         ->middleware('throttle:10,1')->name('admin.users.name.update');
@@ -250,7 +250,7 @@ Route::middleware(['auth', 'staff', 'can:isAdmin', $adminThrottle])->group(funct
 | STAFF TORRENT MODERATION
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'staff', $moderationThrottle])->prefix('staff')->name('staff.')->group(function (): void {
+Route::middleware(['auth', $moderationThrottle])->prefix('staff')->name('staff.')->group(function (): void {
     Route::get('/torrents/{torrent}/metadata/edit', [PublishedTorrentMetadataController::class, 'edit'])
         ->name('torrents.metadata.edit');
     Route::patch('/torrents/{torrent}/metadata', [PublishedTorrentMetadataController::class, 'update'])
@@ -282,7 +282,6 @@ Route::middleware(['auth', $moderationThrottle])->prefix('staff')->name('staff.'
         ->name('torrents.reject');
 
     Route::post('/torrents/{torrent}/soft-delete', [TorrentModerationController::class, 'softDelete'])
-        ->middleware('staff')
         ->name('torrents.soft_delete');
 });
 
@@ -308,15 +307,12 @@ Route::middleware(['auth', 'permission:forum.access', 'throttle:60,1'])->group(f
     Route::patch('/topics/{topic}', [TopicController::class, 'update'])->name('topics.update');
 
     Route::post('/topics/{topic}/lock', [TopicController::class, 'toggleLock'])
-        ->middleware('role.min:8')
         ->name('topics.lock');
 
     Route::post('/topics/{topic}/pin', [TopicController::class, 'togglePin'])
-        ->middleware('role.min:8')
         ->name('topics.pin');
 
     Route::delete('/topics/{topic}', [TopicController::class, 'destroy'])
-        ->middleware('role.min:10')
         ->name('topics.destroy');
 
     Route::get('/posts/{post}/edit', [PostController::class, 'edit'])->name('posts.edit');

@@ -34,7 +34,7 @@ final class TrackerAccess extends Command
                 return self::FAILURE;
             }
             $actor = Auth::user();
-            if (! $actor instanceof User || ! $actor->isSysop() || $actor->isBanned() || $actor->isDisabled()) {
+            if (! $actor instanceof User || ! \App\Services\PermissionService::allow($actor, $this->argument('kind') === 'user' ? 'users.access' : 'torrent.block') || $actor->isBanned() || $actor->isDisabled()) {
                 return self::FAILURE;
             }
             if ($actor->hasEnabledTwoFactorAuthentication()) {

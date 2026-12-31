@@ -49,17 +49,17 @@ Route::middleware(['api', 'api.hmac'])->group(function (): void {
     })->name('api.user');
 });
 
-Route::middleware(['web', 'auth', 'role.level:admin'])->prefix('admin/settings/tracker')->group(function (): void {
+Route::middleware(['web', 'auth'])->prefix('admin/settings/tracker')->group(function (): void {
     Route::get('/ratio', [TrackerRatioSettingsController::class, 'show'])
         ->name('api.admin.settings.tracker.ratio.show');
 
 });
 
 Route::put('/admin/settings/metadata/rotten-tomatoes/{imdbId}', RottenTomatoesRatingsController::class)
-    ->middleware(['web', 'auth', 'role.level:sysop'])
-    ->where('imdbId', 'tt[0-9]{7,10}');
+    ->middleware(['web', 'auth'])
+    ->name('api.admin.metadata.rotten')->where('imdbId', 'tt[0-9]{7,10}');
 
-Route::middleware(['web', 'auth', 'role.level:admin'])->prefix('admin/settings/metadata')->group(function (): void {
+Route::middleware(['web', 'auth'])->prefix('admin/settings/metadata')->group(function (): void {
     Route::get('/providers', [MetadataProviderSettingsController::class, 'show'])
         ->name('api.admin.settings.metadata.providers.show');
 
@@ -81,35 +81,35 @@ Route::middleware(['web', 'auth'])->group(function (): void {
         ->middleware('permission:torrent.browse')->name('api.discovery.home');
 
     Route::get('/discovery/health', DiscoveryHealthController::class)
-        ->middleware(['web', 'role.level:sysop'])
+        ->middleware(['web'])
         ->name('api.discovery.health');
 
     Route::get('/discovery/explainability', DiscoveryExplainabilityController::class)
-        ->middleware(['web', 'role.level:sysop'])
+        ->middleware(['web'])
         ->name('api.discovery.explainability');
 
     Route::get('/discovery/operations-command-center', DiscoveryOperationsCommandCenterController::class)
-        ->middleware(['web', 'role.level:admin'])
+        ->middleware(['web'])
         ->name('api.discovery.operations-command-center');
 
     Route::get('/discovery/operations-overview', DiscoveryOperationsOverviewController::class)
-        ->middleware(['web', 'role.level:admin'])
+        ->middleware(['web'])
         ->name('api.discovery.operations-overview');
 
     Route::get('/discovery/operations-priorities', DiscoveryOperationsPriorityController::class)
-        ->middleware(['web', 'role.level:admin'])
+        ->middleware(['web'])
         ->name('api.discovery.operations-priorities');
 
     Route::get('/discovery/operations-drilldown', DiscoveryOperationsDrilldownController::class)
-        ->middleware(['web', 'role.level:admin'])
+        ->middleware(['web'])
         ->name('api.discovery.operations-drilldown');
 
     Route::get('/discovery/operations-action-hints', DiscoveryOperationsActionHintController::class)
-        ->middleware(['web', 'role.level:admin'])
+        ->middleware(['web'])
         ->name('api.discovery.operations-action-hints');
 
     Route::get('/discovery/operations-review-queue', DiscoveryOperationsReviewQueueController::class)
-        ->middleware(['web', 'role.level:admin'])
+        ->middleware(['web'])
         ->name('api.discovery.operations-review-queue');
 
     Route::get('/discovery/metadata', DiscoveryMetadataController::class)
@@ -131,35 +131,35 @@ Route::middleware(['web', 'auth'])->group(function (): void {
         ->middleware('permission:torrent.browse')->name('api.discovery.trending');
 
     Route::get('/recommendations/signals', RecommendationSignalsController::class)
-        ->middleware(['web', 'role.level:sysop'])
+        ->middleware(['web'])
         ->name('api.recommendations.signals');
 
     Route::get('/recommendations/engine', RecommendationEngineController::class)
-        ->middleware(['web', 'role.level:sysop'])
+        ->middleware(['web'])
         ->name('api.recommendations.engine');
 
     Route::get('/recommendations/candidates', RecommendationCandidatesController::class)
-        ->middleware(['web', 'role.level:sysop'])
+        ->middleware(['web'])
         ->name('api.recommendations.candidates');
 
     Route::get('/recommendations/output', RecommendationOutputController::class)
-        ->middleware(['web', 'role.level:sysop'])
+        ->middleware(['web'])
         ->name('api.recommendations.output');
 
     Route::get('/recommendations/preview', RecommendationPreviewController::class)
-        ->middleware(['web', 'role.level:sysop'])
+        ->middleware(['web'])
         ->name('api.recommendations.preview');
 
     Route::get('/recommendations/torrents', RecommendationTorrentsController::class)
-        ->middleware(['web', 'role.level:sysop'])
+        ->middleware(['web'])
         ->name('api.recommendations.torrents');
 
     Route::get('/recommendations/health', RecommendationHealthController::class)
-        ->middleware(['web', 'role.level:sysop'])
+        ->middleware(['web'])
         ->name('api.recommendations.health');
 
     Route::get('/recommendations/explainability', RecommendationExplainabilityController::class)
-        ->middleware(['web', 'role.level:sysop'])
+        ->middleware(['web'])
         ->name('api.recommendations.explainability');
 
     Route::get('/torrents', [TorrentBrowseController::class, 'index'])
@@ -179,7 +179,7 @@ Route::middleware(['web', 'auth'])->group(function (): void {
         ->name('api.uploads.store');
 
     Route::get('/my/uploads', [MyUploadsController::class, 'index'])
-        ->name('api.my.uploads');
+        ->middleware('permission:torrent.upload')->name('api.my.uploads');
 
     Route::get('/me/stats', MyStatsController::class)
         ->name('api.me.stats');

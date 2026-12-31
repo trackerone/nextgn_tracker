@@ -6,13 +6,10 @@ use App\Http\Middleware\ActiveUserMiddleware;
 use App\Http\Middleware\ApiKeyHmacMiddleware;
 use App\Http\Middleware\EnsureAdminTwoFactorAuthentication;
 use App\Http\Middleware\EnsureFeaturePermission;
-use App\Http\Middleware\EnsureMinimumRole;
 use App\Http\Middleware\EnsureTorrentModerationTask;
-use App\Http\Middleware\EnsureUserIsStaff;
 use App\Http\Middleware\LockdownModeMiddleware;
 use App\Http\Middleware\OperationsRequestMetrics;
 use App\Http\Middleware\RequestGuard;
-use App\Http\Middleware\RequireRoleLevel;
 use App\Http\Middleware\ResponseGuard;
 use App\Http\Middleware\SecurityHeadersMiddleware;
 use App\Models\SecurityAuditLog;
@@ -38,6 +35,19 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         then: static function (): void {
             Route::middleware('lockdown')->group(__DIR__.'/../routes/tracker.php');
+
+            $guards = [];
+            foreach (config('permission_routes') as $permission => $names) {
+                foreach ($names as $name) {
+                    $guards[$name] = 'permission:'.$permission;
+                }
+            }
+            foreach (Route::getRoutes()->getRoutes() as $route) {
+                $guard = $guards[$route->getName()] ?? null;
+                if ($guard !== null && ! in_array($guard, $route->middleware(), true)) {
+                    $route->middleware($guard);
+                }
+            }
         },
     )
     ->withProviders([
@@ -67,11 +77,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trimStrings(except: ['info_hash', 'peer_id', 'nfo_text']);
 
         $middleware->alias([
-            'role.min' => EnsureMinimumRole::class,
-            'staff' => EnsureUserIsStaff::class,
             'moderation.task' => EnsureTorrentModerationTask::class,
             'api.hmac' => ApiKeyHmacMiddleware::class,
-            'role.level' => RequireRoleLevel::class,
             'permission' => EnsureFeaturePermission::class,
             'lockdown' => LockdownModeMiddleware::class,
         ]);

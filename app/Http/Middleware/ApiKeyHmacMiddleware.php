@@ -94,7 +94,7 @@ final class ApiKeyHmacMiddleware
 
         if ($user !== null) {
             /** @var \App\Models\User $user */
-            if ($user->isBanned() || $user->isDisabled()) {
+            if (! \App\Services\PermissionService::allow($user, 'api.access')) {
                 return response()->json(['message' => 'Forbidden.'], 403);
             }
 

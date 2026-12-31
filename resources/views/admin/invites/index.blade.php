@@ -7,10 +7,13 @@
     <header class="space-y-2">
         <h1 class="text-2xl font-semibold text-white">Invite management</h1>
         <p class="text-sm text-slate-400">Create and review invitations. Staff can use this page; Sysop also has invitation controls under Roles &amp; permissions.</p>
-        @if (auth()->user()?->isSysop())
+        @if (\App\Services\PermissionService::allow(auth()->user(), 'permissions.manage'))
             <a href="{{ route('sysop.permissions.index') }}#invitations" class="inline-block text-sm text-brand">Back to Roles &amp; permissions</a>
         @endif
     </header>
+    @if (\App\Services\PermissionService::allow(auth()->user(), 'admin.registration'))
+        @include('sysop.permissions.partials.registration', ['registrationMode'=>app(\App\Services\Settings\RegistrationPolicy::class)->mode()])
+    @endif
     <nav aria-label="Invitation filters" class="flex flex-wrap gap-2">
         @foreach (['' => 'All', 'active' => 'Active', 'used' => 'Used', 'expired' => 'Expired'] as $value => $label)
             <a href="{{ route('admin.invites.index', array_filter(['status' => $value])) }}"
@@ -59,7 +62,7 @@
                         @foreach ($invites as $invite)
                             <tr>
                                 <td class="p-3"><code class="select-all">{{ $invite->code }}</code>
-                                    @if (!$invite->isExpired() && $invite->hasRemainingUses() && (auth()->user()->isAdmin() || (int) $invite->inviter_user_id === auth()->id()))
+                                    @if (!$invite->isExpired() && $invite->hasRemainingUses() && (\App\Services\PermissionService::allow(auth()->user(), 'invites.revoke_any') || (int) $invite->inviter_user_id === auth()->id()))
                                         <form method="POST" action="{{ route('account.invites.revoke', $invite) }}">
                                             @csrf
                                             <button class="mt-2 text-sm text-red-300 underline" type="submit">Revoke invitation</button>

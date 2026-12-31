@@ -53,9 +53,4 @@ final class RoleLevel
     {
         return self::forSlug($user->resolveRoleIdentifier()) ?? self::LOWEST_LEVEL;
     }
-
-    public static function atLeast(User $user, int $minimumLevel): bool
-    {
-        return self::levelForUser($user) >= $minimumLevel;
-    }
 }

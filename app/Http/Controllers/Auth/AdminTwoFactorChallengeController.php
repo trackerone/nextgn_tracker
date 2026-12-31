@@ -90,7 +90,7 @@ final class AdminTwoFactorChallengeController extends Controller
         $user = User::query()->find((int) $userId);
 
         if (! $user instanceof User
-            || ! $user->isAdmin()
+            || ! \App\Services\PermissionService::requiresAdminTwoFactor($user)
             || ! $user->hasEnabledTwoFactorAuthentication()
             || $user->isBanned()
             || $user->isDisabled()

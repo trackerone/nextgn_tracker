@@ -22,7 +22,7 @@ final class EnsureAdminTwoFactorAuthentication
 
         $user = $request->user();
 
-        if (! $user instanceof User || ! $user->isAdmin()) {
+        if (! $user instanceof User || ! \App\Services\PermissionService::requiresAdminTwoFactor($user)) {
             return $next($request);
         }
 

@@ -19,7 +19,7 @@ final class ChangeAccess
     {
         $actor = Auth::user();
         $audit = $this->audit;
-        abort_unless($actor instanceof User && $actor->isSysop() && ! $actor->isDisabled() && ! $actor->isBanned(), 403);
+        abort_unless($actor instanceof User && \App\Services\PermissionService::allow($actor, ($input['kind'] ?? '') === 'user' ? 'users.access' : 'torrent.block') && ! $actor->isDisabled() && ! $actor->isBanned(), 403);
         $data = validator($input, [
             'id' => ['required', 'integer', 'min:1'],
             'kind' => ['required', 'in:user,torrent'],

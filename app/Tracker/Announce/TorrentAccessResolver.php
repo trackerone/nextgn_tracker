@@ -32,7 +32,7 @@ final class TorrentAccessResolver
             return AnnounceResult::failure(__('tracker.invalid_hash'));
         }
 
-        if ($torrent->isBanned() && ! $user->isStaff()) {
+        if ($torrent->isBanned() && ! \App\Services\PermissionService::allow($user, 'torrent.banned_announce')) {
             $this->securityLogger->log(
                 request: $request,
                 user: $user,
@@ -45,7 +45,7 @@ final class TorrentAccessResolver
             return AnnounceResult::failure(__('tracker.banned_torrent'));
         }
 
-        if ((! $torrent->isApproved() || ! $torrent->is_visible) && ! $user->isStaff()) {
+        if ((! $torrent->isApproved() || ! $torrent->is_visible) && ! \App\Services\PermissionService::allow($user, 'torrent.hidden')) {
             return AnnounceResult::failure(__('tracker.unapproved'));
         }
 
@@ -54,10 +54,7 @@ final class TorrentAccessResolver
 
     public function canAccess(User $user, Torrent $torrent): bool
     {
-        if ($user->isStaff()) {
-            return true;
-        }
-
-        return ! $torrent->isBanned() && $torrent->isApproved();
+        return (! $torrent->isBanned() || \App\Services\PermissionService::allow($user, 'torrent.banned_announce'))
+            && ($torrent->isApproved() || \App\Services\PermissionService::allow($user, 'torrent.hidden'));
     }
 }

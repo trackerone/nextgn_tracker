@@ -70,7 +70,7 @@ it('allows forum interactions with proper permissions', function (): void {
     $this->actingAs($existingAuthor)->postJson('/topics', [
         'title' => 'Member topic',
         'body_md' => 'Opening post',
-    ])->assertForbidden();
+    ])->assertCreated();
 
     $replyResponse = $this->postJson("/topics/{$createdTopicId}/posts", [
         'body_md' => 'Hello world',

@@ -16,7 +16,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        if (! PermissionService::hasRole($user, 'admin')) {
+        if (! PermissionService::allow($user, 'admin.access')) {
             abort(403);
         }
 

@@ -22,7 +22,7 @@ class LockdownModeMiddleware
         }
 
         $user = $request->user();
-        $isAdmin = PermissionService::hasRole($user, 'admin');
+        $isAdmin = PermissionService::allow($user, 'system.lockdown');
         $routeIsLogin = $request->routeIs('login', 'login.*');
         $pathLooksLogin = $request->is('login', 'login/*');
 

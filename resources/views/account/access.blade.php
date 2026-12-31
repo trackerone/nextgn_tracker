@@ -22,6 +22,7 @@
             <button class="mt-3 rounded-xl border border-amber-500/50 px-4 py-2 text-sm">{{ $announceUrl ? 'Replace tracker passkey' : 'Generate tracker passkey' }}</button>
         </form>
     </section>
+    @if (\App\Services\PermissionService::allow(auth()->user(), 'api.access'))
     <section id="api-key-manager" class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
         <h2 class="text-xl font-semibold">API keys</h2>
         <p class="mt-2 text-sm text-slate-400">Create separate keys for your tools. Existing keys cannot be revealed; revoke and replace a lost key.</p>
@@ -49,6 +50,7 @@
             @endforeach
         </div>
     </section>
+    @endif
 </div>
 <script src="{{ asset('js/nextgn-account-access.js') }}" defer></script>
 @endsection

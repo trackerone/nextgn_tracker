@@ -39,7 +39,7 @@ final class ModerationUploadsController extends Controller
 
         // Delegated members may inspect pending uploads only, not the wider
         // staff moderation history that this endpoint can otherwise query.
-        abort_if(! $request->user()?->isStaff() && $status !== TorrentStatus::Pending->value, 403);
+        abort_if(! \App\Services\PermissionService::allow($request->user(), 'torrent.hidden') && $status !== TorrentStatus::Pending->value, 403);
 
         $query = Torrent::query()
             ->select([

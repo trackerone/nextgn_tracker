@@ -15,7 +15,7 @@ class AuditLogController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'staff', 'can:view-logs']);
+        $this->middleware(['auth', 'permission:admin.logs']);
     }
 
     public function index(Request $request): View
