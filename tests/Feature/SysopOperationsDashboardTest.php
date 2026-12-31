@@ -120,7 +120,6 @@ final class SysopOperationsDashboardTest extends TestCase
         config()->set('app.env', 'local');
         config()->set('app.debug', true);
         config()->set('security.production_hardening_enabled', false);
-        config()->set('security.api.require_nonce', true);
         config()->set('security.api.allow_legacy_keys', true);
         config()->set('tracker.scrape_max_info_hashes', 37);
 

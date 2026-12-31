@@ -8,7 +8,7 @@ For full hardening explanations and remediation flow, see [security/production-h
 
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, valid `APP_KEY`, correct `APP_URL`.
 - [ ] `NEXTGN_PRODUCTION_HARDENING=true` is set.
-- [ ] `API_REQUIRE_NONCE=true` is enabled for nonce-based HMAC replay protection.
+- [ ] Verify missing and repeated HMAC nonces are rejected.
 - [ ] `SECURITY_API_ALLOW_LEGACY_KEYS=false` in production.
 - [ ] Queue/cache/session/filesystem drivers are intentional for production.
 

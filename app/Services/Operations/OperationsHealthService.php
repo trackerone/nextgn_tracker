@@ -100,8 +100,6 @@ final class OperationsHealthService
 
     private function securityCard(): array
     {
-        $requireNonce = (bool) config('security.api.require_nonce', true);
-
         $allowLegacyKeys = (bool) config(
             'security.api.allow_legacy_keys',
             true
@@ -110,14 +108,8 @@ final class OperationsHealthService
         $actions = [];
         $status = 'info';
 
-        if (! $requireNonce) {
-            $status = 'critical';
-
-            $actions[] = 'Enable API nonce requirement (API_REQUIRE_NONCE=true).';
-        }
-
         if ($allowLegacyKeys && (string) config('app.env') === 'production') {
-            $status = $status === 'critical' ? 'critical' : 'warning';
+            $status = 'warning';
 
             $actions[] = 'Disable legacy API key mode (SECURITY_API_ALLOW_LEGACY_KEYS=false).';
         }
@@ -126,10 +118,7 @@ final class OperationsHealthService
             'Security',
             $status,
             [
-                sprintf(
-                    'API nonce enforcement: %s',
-                    $requireNonce ? 'enabled' : 'disabled'
-                ),
+                'API nonce enforcement: mandatory',
                 sprintf(
                     'Legacy API-key enforcement: %s',
                     $allowLegacyKeys

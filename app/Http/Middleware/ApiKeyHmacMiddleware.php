@@ -65,7 +65,7 @@ final class ApiKeyHmacMiddleware
             return $this->unauthorized();
         }
 
-        if ($this->enforceNonce() && $nonce === '') {
+        if (trim($nonce) === '') {
             $this->logSecurityEvent('api_hmac_missing_nonce', 'API HMAC nonce is required but missing.', [
                 'api_key_id' => $apiKey->getKey(),
             ]);
@@ -78,11 +78,7 @@ final class ApiKeyHmacMiddleware
         // Preserve the wire query, including repeated keys, ordering and escaping.
         $target = $request->getRequestUri();
         $body = $method === 'GET' ? '' : (string) $request->getContent();
-        $fields = [$method, $target, $timestamp];
-        if ($nonce !== '') {
-            $fields[] = $nonce;
-        }
-        $fields[] = $body;
+        $fields = [$method, $target, $timestamp, $nonce, $body];
         $expected = hash_hmac('sha256', implode("\n", $fields), $secret);
 
         if (! hash_equals($expected, $signature)) {
@@ -95,7 +91,7 @@ final class ApiKeyHmacMiddleware
             return $this->unauthorized();
         }
 
-        if ($nonce !== '' && $this->markNonceAsUsed($apiKey, $nonce, $this->allowedSkewSeconds()) === false) {
+        if ($this->markNonceAsUsed($apiKey, $nonce, $this->allowedSkewSeconds()) === false) {
             $this->logSecurityEvent('api_hmac_replay_attempt', 'API HMAC nonce replay detected.', [
                 'api_key_id' => $apiKey->getKey(),
             ]);
@@ -177,11 +173,6 @@ final class ApiKeyHmacMiddleware
     private function allowedSkewSeconds(): int
     {
         return (int) config('security.api.allowed_time_skew_seconds', self::DEFAULT_ALLOWED_TIME_SKEW_SECONDS);
-    }
-
-    private function enforceNonce(): bool
-    {
-        return (bool) config('security.api.require_nonce', true);
     }
 
     private function legacyKeysAllowed(): bool

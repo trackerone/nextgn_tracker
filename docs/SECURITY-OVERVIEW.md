@@ -32,14 +32,14 @@ NextGN Tracker assumes hostile network conditions and uses layered Laravel contr
 ## Production hardening controls to enforce
 
 - `NEXTGN_PRODUCTION_HARDENING=true` must be enabled in production.
-- HMAC API requests should enforce nonce replay protection with `API_REQUIRE_NONCE=true`.
+- Every signed API request requires a fresh X-Api-Nonce header.
 - Legacy API key compatibility (`SECURITY_API_ALLOW_LEGACY_KEYS`) should be disabled in production.
 - Scrape requests enforce a hard cap of 50 `info_hash` values per request.
 - Validate readiness with `php artisan nextgn:production-check` before public exposure.
 
 ## API request signatures
 
-Sign the uppercase method, raw request target, Unix timestamp in seconds, nonce and body joined by LF bytes. Use lowercase hexadecimal HMAC-SHA256 with the per-key signing secret. GET uses an empty body, so its payload ends in LF. Only omit the nonce field when nonce enforcement is disabled and the header is absent.
+Sign the uppercase method, raw request target, Unix timestamp in seconds, nonce and body joined by LF bytes. Use lowercase hexadecimal HMAC-SHA256 with the per-key signing secret. GET uses an empty body, so its payload ends in LF.
 
 For example, the bytes to sign are `GET\n/api/user?b=1&a=x%20y&a=z\n1700000000\nexample-nonce\n` where each `\n` denotes one LF. Send the signature in `X-Api-Signature` and the matching nonce in `X-Api-Nonce`.
 
