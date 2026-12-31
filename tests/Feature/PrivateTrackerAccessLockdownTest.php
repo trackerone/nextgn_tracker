@@ -75,7 +75,7 @@ class PrivateTrackerAccessLockdownTest extends TestCase
     {
         $this->seed(RoleSeeder::class);
 
-        $memberRole = Role::query()->where('slug', 'user1')->firstOrFail();
+        $memberRole = Role::query()->where('slug', 'user')->firstOrFail();
         $member = User::factory()->create([
             'role' => $memberRole->slug,
             'role_id' => $memberRole->getKey(),

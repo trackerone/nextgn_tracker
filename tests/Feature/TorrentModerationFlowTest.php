@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\Role;
 use App\Models\Torrent;
 use App\Models\TorrentMetadata;
 use App\Models\User;
-use App\Support\Roles\RoleLevel;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -31,44 +29,7 @@ final class TorrentModerationFlowTest extends TestCase
      */
     private function createStaffUser(): User
     {
-        // Preferred staff slugs in priority order.
-        $preferredSlugs = [
-            User::ROLE_MODERATOR ?? 'moderator',
-            defined(User::class.'::ROLE_ADMIN') ? User::ROLE_ADMIN : 'admin',
-            defined(User::class.'::ROLE_SYSOP') ? User::ROLE_SYSOP : 'sysop',
-        ];
-
-        /** @var Role|null $role */
-        $role = Role::query()
-            ->whereIn('slug', $preferredSlugs)
-            ->first();
-
-        if ($role === null) {
-            // Fall back to creating a "moderator" role with a high level and is_staff = true.
-            $slug = User::ROLE_MODERATOR ?? 'moderator';
-            $level = RoleLevel::forSlug($slug) ?? (RoleLevel::LOWEST_LEVEL + 20);
-
-            /** @var Role $role */
-            $role = Role::query()->firstOrCreate(
-                ['slug' => $slug],
-                [
-                    'name' => 'Moderator',
-                    'level' => $level,
-                    'is_staff' => true,
-                ],
-            );
-        } elseif (! $role->is_staff) {
-            // If the found role is not marked as staff, update it.
-            $role->is_staff = true;
-            $role->save();
-        }
-
-        /** @var User $user */
-        $user = User::factory()->create([
-            'role_id' => $role->id,
-        ]);
-
-        return $user->refresh();
+        return User::factory()->create(['role' => User::ROLE_MODERATOR]);
     }
 
     /**
@@ -76,38 +37,7 @@ final class TorrentModerationFlowTest extends TestCase
      */
     private function createNonStaffUser(): User
     {
-        $defaultSlug = defined(Role::class.'::DEFAULT_SLUG')
-            ? Role::DEFAULT_SLUG
-            : 'user';
-
-        /** @var Role|null $role */
-        $role = Role::query()
-            ->where('slug', $defaultSlug)
-            ->first();
-
-        if ($role === null) {
-            $level = RoleLevel::forSlug($defaultSlug) ?? RoleLevel::LOWEST_LEVEL;
-
-            /** @var Role $role */
-            $role = Role::query()->firstOrCreate(
-                ['slug' => $defaultSlug],
-                [
-                    'name' => 'User',
-                    'level' => $level,
-                    'is_staff' => false,
-                ],
-            );
-        } elseif ($role->is_staff) {
-            $role->is_staff = false;
-            $role->save();
-        }
-
-        /** @var User $user */
-        $user = User::factory()->create([
-            'role_id' => $role->id,
-        ]);
-
-        return $user->refresh();
+        return User::factory()->create(['role' => User::ROLE_USER]);
     }
 
     public function test_non_staff_cannot_access_moderation(): void

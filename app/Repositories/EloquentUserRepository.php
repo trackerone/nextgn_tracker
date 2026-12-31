@@ -47,13 +47,12 @@ class EloquentUserRepository implements UserRepositoryInterface
     {
         $role = $this->roles->findBySlug($roleSlug);
 
-        if (! $role) {
+        if (! $role || ! in_array($roleSlug, User::ROLES, true)) {
             return;
         }
 
         $user->forceFill([
-            'role' => User::roleFromLegacySlug($role->slug),
-            'role_id' => $role->getKey(),
+            'role' => $roleSlug,
         ])->save();
     }
 }

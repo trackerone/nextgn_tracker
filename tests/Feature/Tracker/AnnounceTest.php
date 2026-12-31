@@ -237,7 +237,7 @@ class AnnounceTest extends TestCase
         $resolver = app(\App\Tracker\Announce\TorrentAccessResolver::class);
         foreach (['moderator', 'admin', 'sysop', 'mod1', 'mod2', 'admin1', 'admin2', 'user', 'uploader'] as $role) {
             $user = User::factory()->make(['role' => $role, 'is_staff' => false, 'role_id' => null]);
-            $this->assertSame(! in_array($role, ['user', 'uploader'], true), $user->isStaff(), $role);
+            $this->assertSame(in_array($role, ['moderator', 'admin', 'sysop'], true), $user->isStaff(), $role);
             $this->assertSame($user->isStaff(), $resolver->canAccess($user, $torrent), $role);
         }
     }

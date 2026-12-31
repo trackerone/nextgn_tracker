@@ -29,18 +29,14 @@ class UserPromoteCommand extends Command
 
         $role = Role::query()->where('slug', $roleSlug)->first();
 
-        if ($role === null) {
+        if (! $role || ! in_array($roleSlug, User::ROLES, true)) {
             $this->error("Role with slug '{$roleSlug}' was not found.");
 
             return self::FAILURE;
         }
 
-        // 🔴 VIGTIGT:
-        // Feature tests expect BOTH role_id AND legacy `users.role`
-        // bliver opdateret konsekvent.
         $user->forceFill([
-            'role_id' => $role->getKey(),
-            'role' => User::roleFromLegacySlug($role->slug),
+            'role' => $roleSlug,
         ])->save();
 
         $this->info("User '{$user->email}' promoted to role '{$role->name}' ({$role->slug}).");

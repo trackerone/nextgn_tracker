@@ -69,9 +69,9 @@ final class HeaderMemberClassLabelTest extends TestCase
             User::ROLE_MODERATOR => 'Moderator',
             User::ROLE_ADMIN => 'Admin',
             User::ROLE_SYSOP => 'Sysop',
-            'uploader1' => 'Uploader',
-            'mod1' => 'Moderator',
-            'admin1' => 'Admin',
+            'uploader1' => 'User',
+            'mod1' => 'User',
+            'admin1' => 'User',
         ] as $role => $expected) {
             $member = User::factory()->create(['role' => $role]);
             $this->assertSame($expected, $member->headerClassLabel(), 'Incorrect header label for '.$role);

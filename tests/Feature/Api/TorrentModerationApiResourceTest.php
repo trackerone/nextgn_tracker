@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature\Api;
 
 use App\Enums\TorrentStatus;
-use App\Models\Role;
 use App\Models\Torrent;
 use App\Models\TorrentMetadata;
 use App\Models\User;
-use App\Support\Roles\RoleLevel;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -115,19 +113,6 @@ final class TorrentModerationApiResourceTest extends TestCase
 
     private function createStaffUser(): User
     {
-        $slug = User::ROLE_MODERATOR ?? 'moderator';
-
-        $role = Role::query()->where('slug', $slug)->first();
-
-        if ($role === null) {
-            $role = Role::query()->create([
-                'slug' => $slug,
-                'name' => 'Moderator',
-                'level' => RoleLevel::forSlug($slug) ?? (RoleLevel::LOWEST_LEVEL + 20),
-                'is_staff' => true,
-            ]);
-        }
-
-        return User::factory()->create(['role_id' => $role->id]);
+        return User::factory()->create(['role' => User::ROLE_MODERATOR]);
     }
 }

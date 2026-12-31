@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Role;
 use App\Models\User;
 use App\Services\Logging\AuditLogger;
 use App\Services\Moderation\TorrentModerationDelegation;
@@ -30,14 +29,7 @@ class UserRoleController extends Controller
         abort_if($actor->is($user), 403, 'Users cannot change their own role.');
 
         $data = $request->validate([
-            'role' => ['required', Rule::in([
-                User::ROLE_USER,
-                User::ROLE_POWER_USER,
-                User::ROLE_UPLOADER,
-                User::ROLE_MODERATOR,
-                User::ROLE_ADMIN,
-                User::ROLE_SYSOP,
-            ])],
+            'role' => ['required', Rule::in(User::ROLES)],
             'audit_reason' => ['required', 'string', 'max:1000'],
         ]);
 
@@ -58,34 +50,11 @@ class UserRoleController extends Controller
             'Only sysops may assign or remove the sysop role.'
         );
 
-        // Keep all persisted role representations in sync. Otherwise downgrading
-        // to the default "user" can still inherit staff authority from role_id,
-        // and an old is_staff flag can bypass staff middleware.
-        $roleSlug = match ($newRole) {
-            User::ROLE_USER => 'user1',
-            User::ROLE_POWER_USER => 'user2',
-            User::ROLE_UPLOADER => 'uploader1',
-            User::ROLE_MODERATOR => 'mod1',
-            User::ROLE_ADMIN => 'admin1',
-            User::ROLE_SYSOP => 'sysop',
-            default => throw new \InvalidArgumentException('Unsupported role transition.'),
-        };
-
         $wasStaff = $user->isStaff();
         $willBeStaff = in_array($newRole, [User::ROLE_MODERATOR, User::ROLE_ADMIN, User::ROLE_SYSOP], true);
 
-        DB::transaction(function () use ($user, $actor, $newRole, $oldRole, $roleSlug, $auditReason, $wasStaff, $willBeStaff): void {
-            $user->forceFill([
-                'role' => $newRole,
-                'role_id' => Role::query()->where('slug', $roleSlug)->value('id'),
-                'is_staff' => in_array($newRole, [
-                    User::ROLE_MODERATOR,
-                    User::ROLE_ADMIN,
-                    User::ROLE_SYSOP,
-                ], true),
-            ])->save();
-
-            $user->unsetRelation('role');
+        DB::transaction(function () use ($user, $actor, $newRole, $oldRole, $auditReason, $wasStaff, $willBeStaff): void {
+            $user->forceFill(['role' => $newRole])->save();
 
             // A staff demotion must never reactivate older individual queue
             // grants from before a promotion. Revoke in the same transaction.

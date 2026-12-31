@@ -8,17 +8,11 @@ it('returns the expected level for known slugs', function (string $slug, int $le
     expect(RoleLevel::forSlug($slug))->toBe($level);
 })->with([
     ['sysop', 12],
-    ['admin2', 11],
-    ['admin1', 10],
-    ['mod2', 9],
-    ['mod1', 8],
-    ['uploader3', 7],
-    ['uploader2', 6],
-    ['uploader1', 5],
-    ['user4', 4],
-    ['user3', 3],
-    ['user2', 2],
-    ['user1', 1],
+    ['admin', 10],
+    ['moderator', 8],
+    ['uploader', 5],
+    ['power_user', 2],
+    ['user', 1],
     ['newbie', 0],
 ]);
 
@@ -26,17 +20,11 @@ it('returns the expected slug for known levels', function (int $level, string $s
     expect(RoleLevel::forLevel($level))->toBe($slug);
 })->with([
     [12, 'sysop'],
-    [11, 'admin2'],
-    [10, 'admin1'],
-    [9, 'mod2'],
-    [8, 'mod1'],
-    [7, 'uploader3'],
-    [6, 'uploader2'],
-    [5, 'uploader1'],
-    [4, 'user4'],
-    [3, 'user3'],
-    [2, 'user2'],
-    [1, 'user1'],
+    [10, 'admin'],
+    [8, 'moderator'],
+    [5, 'uploader'],
+    [2, 'power_user'],
+    [1, 'user'],
     [0, 'newbie'],
 ]);
 

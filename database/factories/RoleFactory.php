@@ -16,29 +16,14 @@ class RoleFactory extends Factory
 
     public function definition(): array
     {
-        $mapping = [
-            'sysop' => 12,
-            'admin2' => 11,
-            'admin1' => 10,
-            'mod2' => 9,
-            'mod1' => 8,
-            'uploader3' => 7,
-            'uploader2' => 6,
-            'uploader1' => 5,
-            'user4' => 4,
-            'user3' => 3,
-            'user2' => 2,
-            'user1' => 1,
-            'newbie' => 0,
-        ];
-
-        $slug = $this->faker->unique()->randomElement(array_keys($mapping));
+        $slug = $this->faker->unique()->randomElement(\App\Models\User::ROLES);
+        $level = \App\Support\Roles\RoleLevel::forSlug($slug);
 
         return [
             'slug' => $slug,
             'name' => ucfirst($slug),
-            'level' => $mapping[$slug],
-            'is_staff' => $mapping[$slug] >= Role::STAFF_LEVEL_THRESHOLD,
+            'level' => $level,
+            'is_staff' => $level >= Role::STAFF_LEVEL_THRESHOLD,
         ];
     }
 

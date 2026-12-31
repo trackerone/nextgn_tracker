@@ -129,8 +129,7 @@ it('preserves normal admin role management and logs the change', function (): vo
 it('revokes inherited legacy staff powers when a member is downgraded to user', function (): void {
     $this->seed(RoleSeeder::class);
     $sysop = User::factory()->create(['role' => User::ROLE_SYSOP]);
-    $legacyAdmin = Role::query()->where('slug', 'admin1')->firstOrFail();
-    $legacyUser = Role::query()->where('slug', 'user1')->firstOrFail();
+    $legacyAdmin = Role::query()->where('slug', 'admin')->firstOrFail();
     $target = User::factory()->create([
         'role' => User::ROLE_ADMIN,
         'role_id' => $legacyAdmin->getKey(),
@@ -149,8 +148,8 @@ it('revokes inherited legacy staff powers when a member is downgraded to user', 
 
     $demoted = $target->fresh();
     expect($demoted->role)->toBe(User::ROLE_USER)
-        ->and($demoted->role_id)->toBe($legacyUser->getKey())
-        ->and($demoted->is_staff)->toBeFalse()
+        ->and($demoted->role_id)->toBe($legacyAdmin->getKey())
+        ->and($demoted->is_staff)->toBeTrue()
         ->and($demoted->roleLevel())->toBe(1)
         ->and($demoted->isStaff())->toBeFalse()
         ->and($demoted->isAdmin())->toBeFalse()
@@ -161,12 +160,10 @@ it('revokes inherited legacy staff powers when a member is downgraded to user', 
     $this->get('/admin')->assertForbidden();
 });
 
-it('keeps staff flag and role relation aligned when changing staff access', function (): void {
+it('uses only the role column when changing staff access', function (): void {
     $this->seed(RoleSeeder::class);
     $sysop = User::factory()->create(['role' => User::ROLE_SYSOP]);
     $target = User::factory()->create(['role' => User::ROLE_USER]);
-    $legacyModerator = Role::query()->where('slug', 'mod1')->firstOrFail();
-    $legacyUploader = Role::query()->where('slug', 'uploader1')->firstOrFail();
 
     $this->actingAs($sysop)
         ->patch(route('admin.users.role.update', $target), [
@@ -176,8 +173,8 @@ it('keeps staff flag and role relation aligned when changing staff access', func
         ->assertRedirect();
 
     $moderator = $target->fresh();
-    expect($moderator->role_id)->toBe($legacyModerator->getKey())
-        ->and($moderator->is_staff)->toBeTrue()
+    expect($moderator->role)->toBe(User::ROLE_MODERATOR)
+        ->and($moderator->is_staff)->toBeFalse()
         ->and($moderator->isStaff())->toBeTrue();
 
     $this->patch(route('admin.users.role.update', $moderator), [
@@ -186,7 +183,7 @@ it('keeps staff flag and role relation aligned when changing staff access', func
     ])->assertRedirect();
 
     $uploader = $target->fresh();
-    expect($uploader->role_id)->toBe($legacyUploader->getKey())
+    expect($uploader->role)->toBe(User::ROLE_UPLOADER)
         ->and($uploader->is_staff)->toBeFalse()
         ->and($uploader->isStaff())->toBeFalse()
         ->and($uploader->roleLevel())->toBe(5);
@@ -195,10 +192,10 @@ it('keeps staff flag and role relation aligned when changing staff access', func
 it('protects sysop accounts even when the older role relation disagrees with the role column', function (): void {
     $this->seed(RoleSeeder::class);
     $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
-    $legacySysop = Role::query()->where('slug', 'sysop')->firstOrFail();
+    $legacyUser = Role::query()->where('slug', 'user')->firstOrFail();
     $target = User::factory()->create([
-        'role' => User::ROLE_USER,
-        'role_id' => $legacySysop->getKey(),
+        'role' => User::ROLE_SYSOP,
+        'role_id' => $legacyUser->getKey(),
         'is_staff' => true,
     ]);
 
@@ -209,5 +206,6 @@ it('protects sysop accounts even when the older role relation disagrees with the
         ])
         ->assertForbidden();
 
-    expect($target->fresh()->role_id)->toBe($legacySysop->getKey());
+    expect($target->fresh()->role)->toBe(User::ROLE_SYSOP);
+    expect($target->fresh()->role_id)->toBe($legacyUser->getKey());
 });

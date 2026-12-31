@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Notification;
 beforeEach(function (): void {
     $this->seed(RoleSeeder::class);
 
-    $this->userRole = Role::query()->where('slug', 'user1')->firstOrFail();
+    $this->userRole = Role::query()->where('slug', 'user')->firstOrFail();
 });
 
 it('allows starting a conversation and notifies the recipient', function (): void {
