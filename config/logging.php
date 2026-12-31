@@ -33,7 +33,11 @@ return [
         'security' => [
             'driver' => 'daily',
             'path' => storage_path('logs/security.log'),
-            'level' => env('LOG_LEVEL', 'debug'),
+            // Keep incident warnings visible even when the application logs errors only.
+            'level' => env('SECURITY_LOG_LEVEL', match (env('LOG_LEVEL', 'debug')) {
+                'error', 'critical', 'alert', 'emergency' => 'warning',
+                default => env('LOG_LEVEL', 'debug'),
+            }),
             'days' => 30,
         ],
 

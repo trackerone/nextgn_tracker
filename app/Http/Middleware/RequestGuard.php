@@ -259,7 +259,7 @@ final class RequestGuard
 
     private function truncateForLog(string $value): string
     {
-        return Str::limit($value, 120, '...');
+        return Str::limit($value, 117, '...');
     }
 
     /**
@@ -267,7 +267,7 @@ final class RequestGuard
      */
     private function logIncident(Request $request, array $incidents): void
     {
-        Log::warning('request_guard.malicious_payload_detected', [
+        Log::channel('security')->warning('request_guard.malicious_payload_detected', [
             'path' => $request->path(),
             'method' => $request->method(),
             'ip' => $request->ip(),
