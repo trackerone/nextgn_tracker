@@ -21,9 +21,9 @@ it('enforces role gates and middleware expectations', function (string $slug, in
     get('/mod')->assertStatus($expectedMod);
 })->with([
     ['newbie',     403, 403],
-    ['uploader1',  403, 403],
-    ['mod1',       403, 200],
-    ['admin1',     200, 200],
+    ['uploader',  403, 403],
+    ['moderator',       403, 200],
+    ['admin',     200, 200],
     ['sysop',      200, 200],
 ]);
 
@@ -33,8 +33,8 @@ it('calculates the correct level for users', function (string $slug, int $expect
     expect(RoleLevel::levelForUser($user))->toBe($expectedLevel);
 })->with([
     ['sysop',     12],
-    ['admin1',    10],
-    ['mod1',       8],
-    ['uploader1',  5],
+    ['admin',    10],
+    ['moderator',       8],
+    ['uploader',  5],
     ['newbie',     0],
 ]);

@@ -62,14 +62,14 @@ final class NavigationAndModerationSmokeTest extends TestCase
     {
         $this->seed(RoleSeeder::class);
 
-        $memberRole = Role::query()->where('slug', 'user1')->firstOrFail();
+        $memberRole = Role::query()->where('slug', 'user')->firstOrFail();
         $member = User::factory()->create([
             'role' => $memberRole->slug,
             'role_id' => $memberRole->getKey(),
             'is_staff' => false,
         ]);
 
-        $staffRole = Role::query()->whereIn('slug', ['mod1', 'mod2', 'admin1', 'admin2', 'sysop'])->firstOrFail();
+        $staffRole = Role::query()->whereIn('slug', ['moderator', 'admin', 'sysop'])->firstOrFail();
         $staff = User::factory()->create([
             'role' => $staffRole->slug,
             'role_id' => $staffRole->getKey(),

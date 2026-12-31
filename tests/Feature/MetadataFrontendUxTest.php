@@ -8,7 +8,7 @@ use App\Models\TorrentMetadata;
 use Illuminate\Support\ViewErrorBag;
 
 it('shows useful language metadata in browse and on details', function (): void {
-    $user = createUserWithRole('user1');
+    $user = createUserWithRole('user');
     $torrent = Torrent::factory()->create([
         'name' => 'Feature.Film.2026.1080p.WEB-DL-GRP',
         'type' => 'movie',
@@ -52,7 +52,7 @@ it('shows useful language metadata in browse and on details', function (): void 
 });
 
 it('exposes upload metadata language fields', function (): void {
-    $user = createUserWithRole('user1');
+    $user = createUserWithRole('user');
     Category::factory()->create(['name' => 'Movies']);
 
     $this->actingAs($user)

@@ -19,9 +19,9 @@ it('allows forum interactions with proper permissions', function (): void {
     $markdown = app(MarkdownService::class);
     $slugger = app(TopicSlugService::class);
 
-    $authorRole = Role::query()->where('slug', 'user1')->firstOrFail();
-    $moderatorRole = Role::query()->where('slug', 'mod2')->firstOrFail();
-    $adminRole = Role::query()->where('slug', 'admin2')->firstOrFail();
+    $authorRole = Role::query()->where('slug', 'user')->firstOrFail();
+    $moderatorRole = Role::query()->where('slug', 'moderator')->firstOrFail();
+    $adminRole = Role::query()->where('slug', 'admin')->firstOrFail();
 
     $existingAuthor = User::factory()->create([
         'role' => $authorRole->slug,

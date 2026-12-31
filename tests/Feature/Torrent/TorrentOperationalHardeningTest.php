@@ -88,7 +88,7 @@ final class TorrentOperationalHardeningTest extends TestCase
     public function test_invalid_moderation_transition_is_logged(): void
     {
         $staff = User::factory()->create([
-            'is_staff' => true,
+            'role' => User::ROLE_MODERATOR,
         ]);
 
         $torrent = Torrent::factory()->create([

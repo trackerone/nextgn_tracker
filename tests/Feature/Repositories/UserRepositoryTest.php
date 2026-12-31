@@ -25,20 +25,19 @@ class UserRepositoryTest extends TestCase
     public function test_promote_to_role_assigns_target_role(): void
     {
         $repository = $this->app->make(UserRepositoryInterface::class);
-        $userRole = Role::query()->where('slug', 'user1')->firstOrFail();
-        $targetRole = Role::query()->where('slug', 'mod1')->firstOrFail();
+        $userRole = Role::query()->where('slug', 'user')->firstOrFail();
         $user = User::factory()->create(['role_id' => $userRole->getKey()]);
 
-        $repository->promoteToRole($user, 'mod1');
+        $repository->promoteToRole($user, 'moderator');
 
         $this->assertSame(User::ROLE_MODERATOR, $user->fresh()->role);
-        $this->assertSame($targetRole->getKey(), $user->fresh()->role_id);
+        $this->assertSame($userRole->getKey(), $user->fresh()->role_id);
     }
 
     public function test_promote_to_role_is_noop_when_role_missing(): void
     {
         $repository = $this->app->make(UserRepositoryInterface::class);
-        $userRole = Role::query()->where('slug', 'user2')->firstOrFail();
+        $userRole = Role::query()->where('slug', 'power_user')->firstOrFail();
         $user = User::factory()->create(['role_id' => $userRole->getKey()]);
 
         $repository->promoteToRole($user, 'missing-role');
@@ -50,26 +49,26 @@ class UserRepositoryTest extends TestCase
     public function test_all_staff_returns_only_staff_sorted_by_name(): void
     {
         $repository = $this->app->make(UserRepositoryInterface::class);
-        $modRole = Role::query()->where('slug', 'mod1')->firstOrFail();
-        $adminRole = Role::query()->where('slug', 'admin1')->firstOrFail();
-        $memberRole = Role::query()->where('slug', 'user1')->firstOrFail();
+        $modRole = Role::query()->where('slug', 'moderator')->firstOrFail();
+        $adminRole = Role::query()->where('slug', 'admin')->firstOrFail();
+        $memberRole = Role::query()->where('slug', 'user')->firstOrFail();
 
         $staffAlpha = User::factory()->create([
             'name' => 'Aaron Staff',
             'role_id' => $modRole->getKey(),
-            'role' => User::roleFromLegacySlug($modRole->slug),
+            'role' => $modRole->slug,
         ]);
 
         $staffBeta = User::factory()->create([
             'name' => 'Zara Staff',
             'role_id' => $adminRole->getKey(),
-            'role' => User::roleFromLegacySlug($adminRole->slug),
+            'role' => $adminRole->slug,
         ]);
 
         User::factory()->create([
             'name' => 'Casual Member',
             'role_id' => $memberRole->getKey(),
-            'role' => User::roleFromLegacySlug($memberRole->slug),
+            'role' => $memberRole->slug,
         ]);
 
         $staff = $repository->allStaff();

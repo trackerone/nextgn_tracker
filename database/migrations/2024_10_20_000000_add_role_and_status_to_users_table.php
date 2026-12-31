@@ -40,7 +40,13 @@ return new class extends Migration
             ->orderBy('users.id')
             ->chunkById(100, function ($users): void {
                 foreach ($users as $user) {
-                    $role = User::roleFromLegacySlug($user->slug ?? null);
+                    $role = match ($user->slug ?? null) {
+                        'sysop' => 'sysop',
+                        'admin2', 'admin1' => 'admin',
+                        'mod2', 'mod1' => 'moderator',
+                        'uploader3', 'uploader2', 'uploader1' => 'uploader',
+                        default => 'user',
+                    };
 
                     DB::table('users')
                         ->where('id', $user->id)

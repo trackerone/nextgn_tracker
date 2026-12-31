@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
-use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -15,14 +14,7 @@ class InviteAdminControllerTest extends TestCase
 
     public function test_staff_can_list_and_create_invites(): void
     {
-        $staffRole = Role::query()->create([
-            'slug' => 'staff',
-            'name' => 'Staff',
-            'level' => 10,
-            'is_staff' => true,
-        ]);
-
-        $staff = User::factory()->create(['role_id' => $staffRole->id]);
+        $staff = User::factory()->create(['role' => User::ROLE_MODERATOR]);
 
         $this->actingAs($staff);
 

@@ -18,8 +18,6 @@ final class HomeController extends Controller
         $user = $request->user();
         abort_unless($user !== null, 403);
 
-        $user->loadMissing('role');
-
         $canBrowse = PermissionService::allow($user, 'torrent.browse');
         $canUpload = PermissionService::allow($user, 'torrent.upload');
 

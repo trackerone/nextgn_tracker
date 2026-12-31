@@ -6,11 +6,9 @@ namespace Tests\Feature;
 
 use App\Enums\TorrentStatus;
 use App\Models\Category;
-use App\Models\Role;
 use App\Models\Torrent;
 use App\Models\User;
 use App\Services\BencodeService;
-use App\Support\Roles\RoleLevel;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -248,20 +246,7 @@ final class UploadPublishModerationSliceTest extends TestCase
 
     private function createStaffUser(): User
     {
-        $slug = User::ROLE_MODERATOR ?? 'moderator';
-
-        $role = Role::query()->where('slug', $slug)->first();
-
-        if ($role === null) {
-            $role = Role::query()->create([
-                'slug' => $slug,
-                'name' => 'Moderator',
-                'level' => RoleLevel::forSlug($slug) ?? (RoleLevel::LOWEST_LEVEL + 20),
-                'is_staff' => true,
-            ]);
-        }
-
-        return User::factory()->create(['role_id' => $role->id]);
+        return User::factory()->create(['role' => User::ROLE_MODERATOR]);
     }
 
     private function sampleTorrentPayload(): string

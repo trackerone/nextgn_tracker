@@ -9,7 +9,6 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Peer;
 use App\Models\Post;
-use App\Models\Role;
 use App\Models\Topic;
 use App\Models\Torrent;
 use App\Models\TorrentExternalMetadata;
@@ -62,26 +61,23 @@ class StagingDemoSeeder extends Seeder
     private function seedUsers(): array
     {
         $definitions = [
-            ['key' => 'sysop', 'name' => 'Mira Sysop', 'email' => 'mira.sysop@example.test', 'role' => User::ROLE_SYSOP, 'role_slug' => 'sysop'],
-            ['key' => 'mod', 'name' => 'Noah Moderator', 'email' => 'noah.mod@example.test', 'role' => User::ROLE_MODERATOR, 'role_slug' => 'mod1'],
-            ['key' => 'uploader', 'name' => 'Iris Uploader', 'email' => 'iris.uploads@example.test', 'role' => User::ROLE_UPLOADER, 'role_slug' => 'uploader3'],
-            ['key' => 'archivist', 'name' => 'Theo Archivist', 'email' => 'theo.archive@example.test', 'role' => User::ROLE_POWER_USER, 'role_slug' => 'uploader2'],
-            ['key' => 'member', 'name' => 'Sam Member', 'email' => 'sam.member@example.test', 'role' => User::ROLE_USER, 'role_slug' => 'user2'],
-            ['key' => 'newbie', 'name' => 'Jules Newbie', 'email' => 'jules.newbie@example.test', 'role' => User::ROLE_USER, 'role_slug' => 'newbie'],
+            ['key' => 'sysop', 'name' => 'Mira Sysop', 'email' => 'mira.sysop@example.test', 'role' => User::ROLE_SYSOP],
+            ['key' => 'mod', 'name' => 'Noah Moderator', 'email' => 'noah.mod@example.test', 'role' => User::ROLE_MODERATOR],
+            ['key' => 'uploader', 'name' => 'Iris Uploader', 'email' => 'iris.uploads@example.test', 'role' => User::ROLE_UPLOADER],
+            ['key' => 'archivist', 'name' => 'Theo Archivist', 'email' => 'theo.archive@example.test', 'role' => User::ROLE_POWER_USER],
+            ['key' => 'member', 'name' => 'Sam Member', 'email' => 'sam.member@example.test', 'role' => User::ROLE_USER],
+            ['key' => 'newbie', 'name' => 'Jules Newbie', 'email' => 'jules.newbie@example.test', 'role' => User::ROLE_NEWBIE],
         ];
 
         $users = [];
 
         foreach ($definitions as $definition) {
-            $role = Role::query()->where('slug', $definition['role_slug'])->first();
             $user = User::query()->firstOrNew(['email' => $definition['email']]);
             $user->forceFill([
                 'name' => $definition['name'],
                 'email_verified_at' => Carbon::parse('2026-04-01 12:00:00'),
                 'password' => Hash::make(self::PASSWORD),
-                'role_id' => $role?->id,
                 'role' => $definition['role'],
-                'is_staff' => $role !== null && (bool) $role->is_staff,
                 'is_banned' => false,
                 'is_disabled' => false,
                 'passkey' => substr(hash('sha256', 'nextgn-staging-'.$definition['email']), 0, 32),

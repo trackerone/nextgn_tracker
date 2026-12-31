@@ -55,7 +55,7 @@ final class MemberClassAuthoritySeparationTest extends TestCase
         ], 'json');
 
         foreach (['user2', 'user3', 'user4'] as $slug) {
-            $role = Role::query()->where('slug', $slug)->firstOrFail();
+            $role = Role::query()->create(['slug' => $slug, 'name' => $slug, 'level' => 20 + (int) substr($slug, -1)]);
             $member = User::factory()->create([
                 'role' => User::ROLE_USER,
                 'role_id' => $role->id,
@@ -64,7 +64,7 @@ final class MemberClassAuthoritySeparationTest extends TestCase
             self::assertSame('user', PermissionService::roleForUser($member), $slug);
             self::assertFalse(PermissionService::allow($member, 'torrent.upload'), $slug);
             self::assertFalse($member->isStaff(), $slug);
-            self::assertSame(User::ROLE_USER, User::roleFromLegacySlug($slug));
+            self::assertSame(User::ROLE_USER, $member->resolveRoleIdentifier());
         }
 
         // Explicit power_user assignment retains its existing role permissions.
@@ -91,7 +91,7 @@ final class MemberClassAuthoritySeparationTest extends TestCase
         self::assertFalse($member->isStaff());
         self::assertFalse($member->isAdmin());
         self::assertFalse($member->isSysop());
-        self::assertSame('newbie', PermissionService::roleForUser($member));
+        self::assertSame('user', PermissionService::roleForUser($member));
         self::assertFalse(PermissionService::allow($member, 'torrent.edit'));
         self::assertFalse(User::query()->staff()->whereKey($member->id)->exists());
 
@@ -102,7 +102,7 @@ final class MemberClassAuthoritySeparationTest extends TestCase
         // An unknown non-default role cannot regain authority through a
         // conflicting, older privileged relation either.
         $this->seed(RoleSeeder::class);
-        $adminRelation = Role::query()->where('slug', 'admin1')->firstOrFail();
+        $adminRelation = Role::query()->where('slug', 'admin')->firstOrFail();
         $member->forceFill([
             'role' => 'elite-class',
             'role_id' => $adminRelation->id,
@@ -119,7 +119,7 @@ final class MemberClassAuthoritySeparationTest extends TestCase
     public function test_stale_staff_relation_never_restores_power_after_non_default_demotion(): void
     {
         $this->seed(RoleSeeder::class);
-        $adminRelation = Role::query()->where('slug', 'admin1')->firstOrFail();
+        $adminRelation = Role::query()->where('slug', 'admin')->firstOrFail();
 
         $member = User::factory()->create([
             'role' => User::ROLE_POWER_USER,
@@ -136,24 +136,24 @@ final class MemberClassAuthoritySeparationTest extends TestCase
         $this->get('/admin')->assertForbidden();
     }
 
-    public function test_known_legacy_operational_roles_still_authorize_staff_without_a_manual_migration(): void
+    public function test_related_moderator_does_not_elevate_a_member(): void
     {
         $this->seed(RoleSeeder::class);
-        $moderator = Role::query()->where('slug', 'mod1')->firstOrFail();
+        $moderator = Role::query()->where('slug', 'moderator')->firstOrFail();
         $member = User::factory()->create([
             'role' => User::ROLE_USER,
             'role_id' => $moderator->id,
             'is_staff' => false,
         ]);
 
-        self::assertSame(RoleLevel::MODERATOR_LEVEL, $member->roleLevel());
-        self::assertTrue($member->isStaff());
-        self::assertSame('moderator', PermissionService::roleForUser($member));
-        self::assertSame('Moderator', $member->headerClassLabel());
+        self::assertSame(RoleLevel::USER_LEVEL, $member->roleLevel());
+        self::assertFalse($member->isStaff());
+        self::assertSame('user', PermissionService::roleForUser($member));
+        self::assertSame('User', $member->headerClassLabel());
         self::assertSame('User', $member->userClass());
-        self::assertTrue(User::query()->staff()->whereKey($member->id)->exists());
+        self::assertFalse(User::query()->staff()->whereKey($member->id)->exists());
 
-        $this->actingAs($member)->get('/mod')->assertOk();
+        $this->actingAs($member)->get('/mod')->assertForbidden();
         $this->get('/admin')->assertForbidden();
     }
 
@@ -172,7 +172,7 @@ final class MemberClassAuthoritySeparationTest extends TestCase
         self::assertTrue($admin->isStaff());
     }
 
-    public function test_explicit_custom_staff_role_keeps_invites_but_not_admin_authority(): void
+    public function test_custom_staff_flag_grants_neither_invites_nor_admin_authority(): void
     {
         $role = Role::query()->create([
             'slug' => 'staff',
@@ -190,14 +190,12 @@ final class MemberClassAuthoritySeparationTest extends TestCase
         self::assertFalse($user->isStaff());
         self::assertFalse(PermissionService::allow($user, 'invites.create'));
 
-        // The explicit legacy staff flag remains valid for delegated member
-        // feature use, but cannot grant Admin/Sysop actions.
         $role->forceFill(['is_staff' => true])->save();
         $user = $user->fresh();
 
-        self::assertTrue($user->isStaff());
-        self::assertSame('moderator', PermissionService::roleForUser($user));
-        self::assertTrue(PermissionService::allow($user, 'invites.create'));
+        self::assertFalse($user->isStaff());
+        self::assertSame('user', PermissionService::roleForUser($user));
+        self::assertFalse(PermissionService::allow($user, 'invites.create'));
         self::assertFalse($user->isAdmin());
         self::assertFalse($user->isSysop());
         self::assertLessThan(RoleLevel::ADMIN_LEVEL, $user->roleLevel());

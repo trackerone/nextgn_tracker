@@ -37,7 +37,6 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $two_factor_recovery_codes
  * @property \Carbon\Carbon|null $two_factor_confirmed_at
  * @property \Carbon\Carbon|null $last_announce_at
- * @property \App\Models\Role|null $role
  */
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -45,6 +44,10 @@ class User extends Authenticatable implements MustVerifyEmail
     use MustVerifyEmailTrait;
     use Notifiable;
     use TwoFactorAuthenticatable;
+
+    public const ROLE_NEWBIE = 'newbie';
+
+    public const ROLES = [self::ROLE_NEWBIE, self::ROLE_USER, self::ROLE_POWER_USER, self::ROLE_UPLOADER, self::ROLE_MODERATOR, self::ROLE_ADMIN, self::ROLE_SYSOP];
 
     public const ROLE_USER = 'user';
 
@@ -188,11 +191,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $token;
     }
 
-    public function role(): BelongsTo
-    {
-        return $this->belongsTo(Role::class, 'role_id');
-    }
-
     public function sendEmailVerificationNotification(): void
     {
         if (! Route::has('verification.verify')) {
@@ -269,86 +267,31 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function scopeStaff(Builder $query): Builder
     {
-        return $query->where(function (Builder $builder): void {
-            $builder->where('is_staff', true)
-                ->orWhere(function (Builder $related): void {
-                    // A stale relation must not re-grant staff access once
-                    // an explicit non-default role was assigned.
-                    $related->where(function (Builder $roleColumn): void {
-                        $roleColumn->whereNull('role')->orWhere('role', self::ROLE_USER);
-                    })->whereHas('role', function (Builder $roleQuery): void {
-                        $roleQuery->where('is_staff', true)
-                            ->orWhereIn('slug', self::staffRoles());
-                    });
-                })
-                ->orWhereIn('role', self::staffRoles());
-        });
+        return $query->whereIn('role', [self::ROLE_MODERATOR, self::ROLE_ADMIN, self::ROLE_SYSOP]);
     }
 
     public function isStaff(): bool
     {
-        // Explicit staff-flag override (used in moderation flows / tests)
-        if ((bool) $this->is_staff) {
-            return true;
-        }
-
-        // 1) Primary: numeric level mapping (covers legacy slugs + normalized roles)
-        if ($this->roleLevel() >= Role::STAFF_LEVEL_THRESHOLD) {
-            return true;
-        }
-
-        // An explicitly assigned non-default role is authoritative. A
-        // stale staff relation cannot restore permissions after demotion.
-        $roleAttribute = $this->getAttribute('role');
-        if (is_string($roleAttribute)
-            && $roleAttribute !== ''
-            && strtolower(trim($roleAttribute)) !== self::ROLE_USER) {
-            return false;
-        }
-
-        // 2) Deliberately assigned staff role, not a numeric class level
-        $roleRelation = $this->getRelationValue('role');
-        if ($roleRelation instanceof Role) {
-            if ((bool) $roleRelation->is_staff) {
-                return true;
-            }
-        }
-
-        // 3) Last resort: slug/name match (covers edge cases where level mapping isn't available)
-        $roleValue = $this->resolveRoleIdentifier();
-
-        return $roleValue !== null && in_array($roleValue, self::staffRoles(), true);
+        return $this->isModerator();
     }
 
     public function isModerator(): bool
     {
-        $roleValue = $this->resolveRoleIdentifier();
-
-        return $roleValue === self::ROLE_MODERATOR
-            || $roleValue === self::ROLE_ADMIN
-            || $roleValue === self::ROLE_SYSOP
-            || in_array($roleValue, ['mod1', 'mod2', 'admin1', 'admin2', 'sysop'], true);
+        return $this->role === self::ROLE_MODERATOR || $this->isAdmin();
     }
 
     public function isAdmin(): bool
     {
-        $roleValue = $this->resolveRoleIdentifier();
-
-        return $roleValue === self::ROLE_ADMIN
-            || $roleValue === self::ROLE_SYSOP
-            || in_array($roleValue, ['admin1', 'admin2', 'sysop'], true);
+        return $this->role === self::ROLE_ADMIN || $this->isSysop();
     }
 
     public function isSysop(): bool
     {
-        $roleValue = $this->resolveRoleIdentifier();
-
-        return $roleValue === self::ROLE_SYSOP || $roleValue === 'sysop';
+        return $this->role === self::ROLE_SYSOP;
     }
 
     public function isLogViewer(): bool
     {
-        // Log viewer = admin/sysop (including legacy)
         return $this->isAdmin() || $this->isSysop();
     }
 
@@ -477,12 +420,7 @@ class User extends Authenticatable implements MustVerifyEmail
             return 'Moderator';
         }
 
-        if (in_array($this->resolveRoleIdentifier(), [
-            self::ROLE_UPLOADER,
-            'uploader1',
-            'uploader2',
-            'uploader3',
-        ], true)) {
+        if ($this->role === self::ROLE_UPLOADER) {
             return 'Uploader';
         }
 
@@ -497,65 +435,8 @@ class User extends Authenticatable implements MustVerifyEmail
             ->toString();
     }
 
-    /**
-     * @return list<string>
-     */
-    private static function staffRoles(): array
-    {
-        return [
-            // Normalized roles
-            self::ROLE_MODERATOR,
-            self::ROLE_ADMIN,
-            self::ROLE_SYSOP,
-
-            // Legacy slugs
-            'mod1',
-            'mod2',
-            'admin1',
-            'admin2',
-            'sysop',
-        ];
-    }
-
     public function resolveRoleIdentifier(): ?string
     {
-        $roleAttribute = $this->getAttribute('role');
-
-        // If the role attribute is set to something other than the default, it is authoritative.
-        if (is_string($roleAttribute) && $roleAttribute !== '' && $roleAttribute !== self::ROLE_USER) {
-            return $roleAttribute;
-        }
-
-        // If the role attribute is the default (usually 'user'), but we have a Role relation/role_id,
-        // the relation must take precedence (used in moderation/staff flows).
-        $roleRelation = $this->getRelationValue('role');
-
-        if ($roleRelation instanceof Role) {
-            if ($roleRelation->slug !== null && $roleRelation->slug !== '') {
-                return $roleRelation->slug;
-            }
-
-            return $roleRelation->name;
-        }
-
-        // If there is no relation, but the role attribute exists (and is the default), return it.
-        if (is_string($roleAttribute) && $roleAttribute !== '') {
-            return $roleAttribute;
-        }
-
-        return null;
-    }
-
-    public static function roleFromLegacySlug(?string $slug): string
-    {
-        return match ($slug) {
-            'sysop' => self::ROLE_SYSOP,
-            'admin2', 'admin1' => self::ROLE_ADMIN,
-            'mod2', 'mod1' => self::ROLE_MODERATOR,
-            'uploader3', 'uploader2', 'uploader1' => self::ROLE_UPLOADER,
-            'user4', 'user3', 'user2' => self::ROLE_USER,
-            'user1', 'newbie' => self::ROLE_USER,
-            default => self::ROLE_USER,
-        };
+        return in_array($this->role, self::ROLES, true) ? $this->role : null;
     }
 }

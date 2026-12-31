@@ -25,7 +25,7 @@ class TopicAuthorizationTest extends TestCase
 
     public function test_regular_user_cannot_lock_topic(): void
     {
-        $user = $this->userWithRole('user1');
+        $user = $this->userWithRole('user');
         $topic = Topic::factory()->create();
 
         $this->actingAs($user);
@@ -36,7 +36,7 @@ class TopicAuthorizationTest extends TestCase
 
     public function test_moderator_can_lock_topic(): void
     {
-        $moderator = $this->userWithRole('mod1');
+        $moderator = $this->userWithRole('moderator');
         $topic = Topic::factory()->create();
 
         $this->actingAs($moderator);
@@ -48,7 +48,7 @@ class TopicAuthorizationTest extends TestCase
 
     public function test_topic_owner_cannot_delete_without_admin_role(): void
     {
-        $owner = $this->userWithRole('user1');
+        $owner = $this->userWithRole('user');
         $topic = Topic::factory()->for($owner, 'author')->create();
 
         $this->actingAs($owner);
@@ -59,7 +59,7 @@ class TopicAuthorizationTest extends TestCase
 
     public function test_admin_can_delete_topic(): void
     {
-        $admin = $this->userWithRole('admin1');
+        $admin = $this->userWithRole('admin');
         $topic = Topic::factory()->create();
 
         $this->actingAs($admin);
@@ -77,6 +77,7 @@ class TopicAuthorizationTest extends TestCase
         }
 
         return User::factory()->create([
+            'role' => $slug,
             'role_id' => $roleId,
         ]);
     }

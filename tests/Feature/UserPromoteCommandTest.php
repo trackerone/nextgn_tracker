@@ -15,7 +15,7 @@ beforeEach(function (): void {
 
 it('promotes a user to the target role', function (): void {
     $initialRoleId = Role::query()->where('slug', 'newbie')->value('id');
-    $targetRole = Role::query()->where('slug', 'admin1')->firstOrFail();
+    $targetRole = Role::query()->where('slug', 'admin')->firstOrFail();
 
     $user = User::factory()->create([
         'name' => 'Promo Tester',
@@ -32,12 +32,12 @@ it('promotes a user to the target role', function (): void {
     ])->expectsOutput("User '{$user->email}' promoted to role '{$targetRole->name}' ({$targetRole->slug}).")
         ->assertSuccessful();
 
-    expect($user->fresh()->role_id)->toBe($targetRole->getKey());
-    expect($user->fresh()->role)->toBe(User::roleFromLegacySlug($targetRole->slug));
+    expect($user->fresh()->role_id)->toBe($initialRoleId);
+    expect($user->fresh()->role)->toBe($targetRole->slug);
 });
 
 it('fails when the target role is missing', function (): void {
-    $initialRoleId = Role::query()->where('slug', 'user1')->value('id');
+    $initialRoleId = Role::query()->where('slug', 'user')->value('id');
 
     $user = User::factory()->create([
         'name' => 'Missing Role Tester',
