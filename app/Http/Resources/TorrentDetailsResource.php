@@ -40,7 +40,7 @@ final class TorrentDetailsResource extends JsonResource
             'status' => $this->status->value,
             'uploaded_at' => $this->uploadedAtForDisplay()?->toISOString(),
             'uploaded_at_human' => $this->uploadedAtForDisplay()?->diffForHumans(),
-            'file_count' => 0,
+            'file_count' => (int) $this->file_count,
             'category' => $this->category
                 ? [
                     'id' => $this->category->id,
