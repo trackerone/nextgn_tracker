@@ -87,7 +87,8 @@ final class UserMassAssignmentTest extends TestCase
         $user = User::factory()->staff()->create()->refresh();
 
         $this->assertTrue($user->isStaff());
-        $this->assertTrue((bool) $user->is_staff);
+        $this->assertSame(User::ROLE_MODERATOR, $user->role);
+        $this->assertFalse((bool) $user->is_staff);
     }
 
     public function test_admin_role_update_flow_still_uses_explicit_assignment(): void
