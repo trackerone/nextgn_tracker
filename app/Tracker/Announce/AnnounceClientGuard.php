@@ -5,17 +5,29 @@ declare(strict_types=1);
 namespace App\Tracker\Announce;
 
 use App\Models\User;
+use App\Services\Tracker\ClientValidator;
 use Illuminate\Http\Request;
 
 final class AnnounceClientGuard
 {
-    public function __construct(private readonly AnnounceSecurityLogger $securityLogger) {}
+    public function __construct(
+        private readonly AnnounceSecurityLogger $securityLogger,
+        private readonly ClientValidator $validator,
+        private readonly TwentyByteParamDecoder $decoder,
+    ) {}
 
-    public function ensureAllowed(Request $request, User $user): ?AnnounceResult
+    public function ensureAllowed(Request $request, User $user, AnnounceRequestData $data): ?AnnounceResult
     {
-        $userAgent = (string) ($request->userAgent() ?? '');
-        $patterns = config('tracker_clients.banned_clients', []);
-        if ($userAgent === '' || ! array_any($patterns, static fn (string $pattern): bool => preg_match($pattern, $userAgent) === 1)) {
+        if ($data->event === 'stopped') {
+            return null;
+        }
+
+        $peerId = $this->decoder->decode($data->peerId);
+        if ($peerId === null) {
+            return AnnounceResult::failure(__('tracker.invalid_peer_id'));
+        }
+
+        if ($this->validator->validateClient($peerId, (string) $request->userAgent())->isAllowed) {
             return null;
         }
 

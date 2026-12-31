@@ -73,7 +73,7 @@ final class AccessControlsTest extends TestCase
         $torrent = Torrent::factory()->create(['is_visible' => false]);
         $user = User::factory()->create();
         $this->get('/announce/'.$user->ensurePasskey().'?'.http_build_query([
-            'info_hash' => $torrent->info_hash, 'peer_id' => sha1('hidden'), 'port' => 6881,
+            'info_hash' => $torrent->info_hash, 'peer_id' => bin2hex('-qB5320-abcdefghijkl'), 'port' => 6881,
             'uploaded' => 0, 'downloaded' => 0, 'left' => 0,
         ]))->assertSee('failure reason', false);
         $this->assertSame(0, $torrent->peers()->count());

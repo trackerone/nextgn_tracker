@@ -52,7 +52,7 @@ final class SharedAnnounceBudgetTest extends TestCase
     private function sendPeer(User $user, Torrent $torrent, int $id, string $event = 'started', int $bytes = 0): TestResponse
     {
         return $this->get('/announce/'.$user->ensurePasskey().'?'.http_build_query([
-            'info_hash' => $torrent->info_hash, 'peer_id' => sha1((string) $id),
+            'info_hash' => $torrent->info_hash, 'peer_id' => bin2hex(sprintf('-qB5320-%012d', $id)),
             'event' => $event, 'port' => 6881, 'uploaded' => $bytes,
             'downloaded' => $bytes, 'left' => 1_000_000_000 - $bytes,
         ]))->assertOk();

@@ -47,7 +47,7 @@ class AnnounceScaleTest extends TestCase
             foreach ([$small, $large] as $torrent) {
                 $expected = intdiv($target, 100) * ($torrent->is($small) ? 1 : 99);
                 $url = '/announce/'.$client->ensurePasskey().'?'.http_build_query([
-                    'info_hash' => $torrent->info_hash, 'peer_id' => bin2hex(str_repeat('z', 20)),
+                    'info_hash' => $torrent->info_hash, 'peer_id' => bin2hex('-qB5320-zzzzzzzzzzzz'),
                     'uploaded' => 0, 'downloaded' => 0, 'left' => 100, 'port' => 6881, 'numwant' => 50,
                 ]);
                 $times = [];

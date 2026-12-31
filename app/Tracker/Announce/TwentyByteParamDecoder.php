@@ -8,6 +8,11 @@ final class TwentyByteParamDecoder
 {
     public function decode(string $value): ?string
     {
+        // Laravel already decoded the query. A binary ID can contain literal %XX bytes.
+        if (strlen($value) === 20) {
+            return $value;
+        }
+
         if (preg_match('/\A[0-9a-fA-F]{40}\z/', $value) === 1) {
             $bin = hex2bin($value);
 
@@ -18,10 +23,6 @@ final class TwentyByteParamDecoder
             $decoded = rawurldecode($value);
 
             return strlen($decoded) === 20 ? $decoded : null;
-        }
-
-        if (strlen($value) === 20) {
-            return $value;
         }
 
         return null;

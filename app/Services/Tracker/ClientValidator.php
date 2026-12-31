@@ -16,15 +16,14 @@ class ClientValidator
         'qB' => 'qBittorrent',
         'TR' => 'Transmission',
         'DE' => 'Deluge',
-        'AZ' => 'Azureus',
-        'LT' => 'libtorrent',
+        'lt' => 'rTorrent',
+        'BI' => 'BiglyBT',
     ];
 
-    public function validateClient(string $peerId): TrackerClientInfo
+    public function validateClient(string $peerId, string $userAgent = ''): TrackerClientInfo
     {
         [$clientName, $clientVersion] = $this->extractClient($peerId);
         $clientName = $clientName !== '' ? $clientName : 'Unknown';
-        $clientVersion = $clientVersion ?: null;
 
         $signature = trim($clientName.($clientVersion ? '/'.$clientVersion : ''));
 
@@ -32,15 +31,20 @@ class ClientValidator
         $bannedPatterns = config('tracker_clients.banned_clients', []);
         $minVersions = config('tracker_clients.min_client_version', []);
 
-        $isBanned = $this->matchesAny($signature, $bannedPatterns) || $this->matchesAny($peerId, $bannedPatterns);
-        $isAllowed = $allowedPatterns === []
-            ? true
-            : ($this->matchesAny($signature, $allowedPatterns) || $this->matchesAny($peerId, $allowedPatterns));
+        $isBanned = $this->matchesAny($signature, $bannedPatterns)
+            || $this->matchesAny($peerId, $bannedPatterns)
+            || $this->matchesAny($userAgent, $bannedPatterns);
+        $isAllowed = $allowedPatterns === [] || $this->matchesAny($signature, $allowedPatterns);
 
-        if (isset($minVersions[$clientName]) && $clientVersion !== null) {
-            if (version_compare($clientVersion, (string) $minVersions[$clientName], '<')) {
+        foreach ($minVersions as $product => $minimum) {
+            if ($clientName === $product && ($clientVersion === null || version_compare($clientVersion, (string) $minimum, '<'))) {
                 $isBanned = true;
-                $isAllowed = false;
+            }
+
+            // A newer User-Agent must never override an obsolete peer fingerprint.
+            $pattern = '~^'.preg_quote((string) $product, '~').'/([0-9]+(?:\.[0-9]+)*)~i';
+            if (preg_match($pattern, $userAgent, $match) === 1 && version_compare($match[1], (string) $minimum, '<')) {
+                $isBanned = true;
             }
         }
 
@@ -61,26 +65,33 @@ class ClientValidator
      */
     private function extractClient(string $peerId): array
     {
-        if (preg_match('/^-([A-Za-z0-9]{2})(\d{4})-/', $peerId, $matches) === 1) {
-            $code = $matches[1];
-            $digits = $matches[2];
-            $name = self::CODE_MAP[$code] ?? $code;
-
-            return [$name, $this->normaliseVersionDigits($digits)];
+        // Only the eight-byte fingerprint is text. The suffix is opaque binary.
+        if (strlen($peerId) !== 20 || preg_match('/^-([A-Za-z]{2})([0-9][0-9A-Za-z]{3})-/', $peerId, $matches) !== 1) {
+            return ['', null];
         }
 
-        if (preg_match('/^(?<name>[A-Za-z]+)(?<version>\d+\.\d+(?:\.\d+)*)/', $peerId, $matches) === 1) {
-            return [$matches['name'], $matches['version']];
+        $code = $matches[1];
+        $name = self::CODE_MAP[$code] ?? '';
+        if ($name === '') {
+            return ['', null];
         }
 
-        return ['', null];
-    }
+        $digits = $matches[2];
+        if ($code === 'lt') {
+            if (! ctype_xdigit($digits)) {
+                return ['', null];
+            }
 
-    private function normaliseVersionDigits(string $digits): string
-    {
-        $parts = array_map(static fn (string $digit): int => (int) $digit, str_split($digits));
+            // Rakshasa libtorrent uses hex minor and patch bytes.
+            return [$name, '0.'.hexdec(substr($digits, 0, 2)).'.'.hexdec(substr($digits, 2))];
+        }
 
-        return implode('.', $parts);
+        // Transmission, Deluge and uTorrent reserve the final byte for a release marker.
+        $version = in_array($code, ['TR', 'DE', 'UT'], true) ? substr($digits, 0, 3) : $digits;
+        $alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+        $parts = array_map(static fn (string $digit): int => (int) strpos($alphabet, $digit), str_split($version));
+
+        return [$name, implode('.', $parts)];
     }
 
     /**

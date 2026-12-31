@@ -47,6 +47,12 @@ class AnnounceTest extends TestCase
         ], '', '&', PHP_QUERY_RFC3986);
 
         $this->get('/announce/'.$user->ensurePasskey().'?'.$query)
+            ->assertOk()->assertSee(__('tracker.banned_client'), false);
+        $this->assertSame(0, $torrent->peers()->count());
+
+        // This byte-preservation fixture has no client fingerprint.
+        config()->push('tracker_clients.allowed_clients', '~^Unknown$~');
+        $this->get('/announce/'.$user->ensurePasskey().'?'.$query)
             ->assertOk()->assertDontSee('failure reason', false);
         $this->assertSame($peerId, $torrent->peers()->sole()->peer_id);
     }
@@ -2004,9 +2010,7 @@ class AnnounceTest extends TestCase
 
     private function makePeerIdHex(string $seed): string
     {
-        return strtolower(
-            bin2hex(substr(hash('sha1', $seed, true), 0, 20))
-        );
+        return bin2hex('-qB5320-'.substr(hash('sha1', $seed, true), 0, 12));
     }
 
     private function makeInfoHashHex(string $seed): string

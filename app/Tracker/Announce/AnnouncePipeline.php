@@ -28,7 +28,7 @@ final class AnnouncePipeline
             return $normalized;
         }
 
-        $clientGuardResult = $this->clientGuard->ensureAllowed($request, $resolvedUser);
+        $clientGuardResult = $this->clientGuard->ensureAllowed($request, $resolvedUser, $normalized);
         if ($clientGuardResult instanceof AnnounceResult) {
             return $clientGuardResult;
         }

@@ -50,7 +50,7 @@ final class TrackerDeploymentTest extends TestCase
     private function announceUrl(Torrent $torrent, string $event): string
     {
         return '/announce/'.User::factory()->create()->ensurePasskey().'?'.http_build_query([
-            'info_hash' => $torrent->info_hash, 'peer_id' => sha1('partial'), 'event' => $event,
+            'info_hash' => $torrent->info_hash, 'peer_id' => bin2hex('-qB5320-abcdefghijkl'), 'event' => $event,
             'port' => 6881, 'uploaded' => 0, 'downloaded' => 0, 'left' => 100,
         ]);
     }
