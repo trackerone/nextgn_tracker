@@ -69,7 +69,7 @@ $digits = '(SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 
 for ($offset = 0; $offset < 1000000; $offset += 10000) {
     DB::insert("INSERT INTO peers (torrent_id,user_id,peer_id,ip,port,is_seeder,`left`,last_announce_at)
         SELECT ? + CASE WHEN n < 100000 THEN n WHEN n < 550000 THEN n % 100 ELSE 100 + (n - 550000) % 99900 END,
-        ? + n % 25000, LPAD(n,20,0), INET_NTOA(167772161 + n), 6881, n % 3 = 0, IF(n % 3 = 0,0,500000), ?
+        ? + n % 25000, CONCAT('-qB5320-', LPAD(n,12,0)), INET_NTOA(167772161 + n), 6881, n % 3 = 0, IF(n % 3 = 0,0,500000), ?
         FROM (SELECT $offset + a.d + b.d*10 + c.d*100 + d.d*1000 AS n
         FROM $digits a CROSS JOIN $digits b CROSS JOIN $digits c CROSS JOIN $digits d) samples",
         [$first, $first, now()]);
@@ -108,7 +108,7 @@ function announceWave(int $workers, int $rounds, int $offset, bool $collision = 
                 $n = $offset + $i + $round * $workers;
                 $uid = 1000001 + ($collision ? 24999 : $n % 25000);
                 $tid = 1000001 + ($collision ? 99999 : ($n < 550000 ? $n % 100 : 100 + ($n - 550000) % 99900));
-                $peer = $collision ? str_repeat('z', 20) : sprintf('%020d', $n);
+                $peer = $collision ? '-qB5320-zzzzzzzzzzzz' : sprintf('-qB5320-%012d', $n);
                 $request = Request::create('/announce', 'GET', [
                     'info_hash' => sprintf('%040X', $tid), 'peer_id' => bin2hex($peer), 'port' => 6881,
                     'uploaded' => $collision ? $round * 1024 : 1024,
@@ -174,7 +174,7 @@ function announceWave(int $workers, int $rounds, int $offset, bool $collision = 
 }
 
 announceWave(10, 2, 0, true);
-verifyBenchmark(DB::table('peers')->where('peer_id', str_repeat('z', 20))->count() === 1, 'Duplicate identity');
+verifyBenchmark(DB::table('peers')->where('peer_id', '-qB5320-zzzzzzzzzzzz')->count() === 1, 'Duplicate identity');
 verifyBenchmark((int) UserStat::query()->where('user_id', $first + 24999)->value('uploaded_bytes') === 1024, 'Duplicate credit');
 $calls = 0;
 foreach ([10, 50, 100, 250] as $index => $workers) {

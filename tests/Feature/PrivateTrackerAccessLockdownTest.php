@@ -104,14 +104,14 @@ class PrivateTrackerAccessLockdownTest extends TestCase
 
         $announceQuery = http_build_query([
             'info_hash' => $torrent->info_hash,
-            'peer_id' => strtoupper(bin2hex(str_pad('-UTLOCKDOWN-12345678', 20, '0'))),
+            'peer_id' => strtoupper(bin2hex('-UT360W-123456789012')),
             'port' => 6881,
             'uploaded' => 0,
             'downloaded' => 0,
             'left' => 1,
         ], '', '&', PHP_QUERY_RFC3986);
 
-        $this->get('/announce/'.$user->ensurePasskey().'?'.$announceQuery)->assertOk();
+        $this->get('/announce/'.$user->ensurePasskey().'?'.$announceQuery)->assertOk()->assertDontSee('failure reason', false);
 
         $binaryHash = hex2bin($torrent->info_hash);
         $this->assertIsString($binaryHash);

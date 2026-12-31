@@ -22,7 +22,7 @@ it('logs banned clients attempting to announce', function (): void {
 
     $query = http_build_query([
         'info_hash' => str_repeat('a', 20),
-        'peer_id' => str_repeat('b', 20),
+        'peer_id' => '-qB5320-bbbbbbbbbbbb',
         'port' => 6881,
         'uploaded' => 0,
         'downloaded' => 0,
@@ -45,7 +45,7 @@ it('logs rate limit violations for repeated announces', function (): void {
 
     $query = http_build_query([
         'info_hash' => str_repeat('a', 20),
-        'peer_id' => str_repeat('b', 20),
+        'peer_id' => '-qB5320-bbbbbbbbbbbb',
         'port' => 6881,
         'uploaded' => 0,
         'downloaded' => 0,

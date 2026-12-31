@@ -200,7 +200,7 @@ final class HnrTest extends TestCase
         $this->enable();
         $user = User::factory()->create();
         $torrent = Torrent::factory()->create();
-        $id = str_repeat('b', 20);
+        $id = '-qB5320-bbbbbbbbbbbb';
         $peer = Peer::factory()->for($user)->for($torrent)->create(['peer_id' => $id, 'left' => 500]);
         HnrAccount::query()->create(['user_id' => $user->id, 'warnings' => 3, 'restricted_at' => now()]);
         $url = '/announce/'.$user->ensurePasskey().'?'.http_build_query([
@@ -220,7 +220,7 @@ final class HnrTest extends TestCase
         $user = User::factory()->create();
         $row = $this->obligation($user);
         $torrent = $row->torrent;
-        $peerId = str_repeat('a', 20);
+        $peerId = '-qB5320-aaaaaaaaaaaa';
         Peer::factory()->for($user)->for($torrent)->create(['peer_id' => $peerId, 'uploaded' => 0, 'downloaded' => 1000, 'left' => 0, 'last_announce_at' => now()]);
         $url = '/announce/'.$user->ensurePasskey().'?'.http_build_query(['info_hash' => $torrent->info_hash, 'peer_id' => bin2hex($peerId), 'port' => 6881, 'uploaded' => 0, 'downloaded' => 1000, 'left' => 0]);
         for ($i = 0; $i < 3; $i++) {
@@ -257,7 +257,7 @@ final class HnrTest extends TestCase
         HnrAccount::query()->create(['user_id' => $user->id, 'warnings' => 3, 'restricted_at' => now()]);
         $other = Torrent::factory()->create();
         $announce = function (Torrent $torrent, int $left) use ($user): array {
-            $url = '/announce/'.$user->ensurePasskey().'?'.http_build_query(['info_hash' => $torrent->info_hash, 'peer_id' => bin2hex(str_repeat('b', 20)), 'port' => 6881, 'uploaded' => 0, 'downloaded' => 0, 'left' => $left, 'event' => 'started']);
+            $url = '/announce/'.$user->ensurePasskey().'?'.http_build_query(['info_hash' => $torrent->info_hash, 'peer_id' => bin2hex('-qB5320-bbbbbbbbbbbb'), 'port' => 6881, 'uploaded' => 0, 'downloaded' => 0, 'left' => $left, 'event' => 'started']);
             $reply = $this->get($url)->assertOk();
 
             return app(BencodeService::class)->decode($reply->getContent());
