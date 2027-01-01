@@ -222,6 +222,9 @@ Route::middleware(['auth', $adminThrottle])->prefix('sysop')->name('sysop.')->gr
     Route::patch('/permissions/roles', [PermissionsController::class, 'updateRole'])->name('permissions.roles.update');
     Route::patch('/registration', [RegistrationSettingsController::class, 'update'])->name('registration.update');
     Route::post('/permissions/users', [PermissionsController::class, 'updateUser'])->name('permissions.users.update');
+    Route::patch('/permissions/promotion', [PermissionsController::class, 'promotion'])->name('permissions.promotion');
+    Route::patch('/permissions/promotion/{user}', [PermissionsController::class, 'releasePromotion'])
+        ->whereNumber('user')->name('permissions.release');
     Route::post('/permissions/moderation', [PermissionsController::class, 'updateModerationDelegation'])
         ->name('permissions.moderation.update');
     Route::get('/ratio-credits', [RatioCreditController::class, 'index'])->name('ratio-credits.index');

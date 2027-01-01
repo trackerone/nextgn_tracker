@@ -79,6 +79,40 @@
         @include('admin.settings.partials.ratio-form')
     </div>
 
+    @if (auth()->user()->isSysop())
+        <section class="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+            <h2 class="text-lg font-semibold text-white">Newbie promotion</h2>
+            <p class="text-sm text-slate-300">Hourly review uses recorded traffic only. Both limits must be met. No downloads satisfies the ratio requirement. Credits are excluded.</p>
+            <form method="POST" action="{{ route('sysop.permissions.promotion') }}" class="flex flex-wrap items-end gap-4">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="enabled" value="0">
+                <label><input type="checkbox" name="enabled" value="1" @checked($promotion['enabled'] ?? false)> Enabled</label>
+                <label>Minimum upload (GB)
+                    <input class="block rounded bg-slate-950" type="number" min="0" max="9000000000" name="upload_gb" required value="{{ $promotion['upload_gb'] ?? '' }}">
+                </label>
+                <label>Minimum ratio
+                    <input class="block rounded bg-slate-950" type="number" min="0" max="1000000" step="0.000001" name="ratio" required value="{{ $promotion['ratio'] ?? '' }}">
+                </label>
+                <label>Audit reason
+                    <input class="block rounded bg-slate-950" name="audit_reason" required maxlength="1000">
+                </label>
+                <button class="rounded bg-sky-700 px-4 py-2 text-white">Save promotion settings</button>
+            </form>
+            @if ($creditTarget?->role === 'newbie' && $creditTarget->promotion_blocked)
+                <form method="POST" action="{{ route('sysop.permissions.release', $creditTarget) }}" class="flex flex-wrap items-center gap-3">
+                    @csrf
+                    @method('PATCH')
+                    <span>Automatic promotion blocked for {{ $creditTarget->name }}</span>
+                    <label>Audit reason <input class="rounded bg-slate-950" name="audit_reason" required maxlength="1000"></label>
+                    <button class="rounded bg-sky-700 px-4 py-2 text-white">Remove block</button>
+                </form>
+            @else
+                <p class="text-sm text-slate-400">Look up a demoted account under Balances &amp; credits to remove its promotion block here.</p>
+            @endif
+        </section>
+    @endif
+
     <section id="balances" class="scroll-mt-28">
         <details class="group rounded-2xl border border-slate-800 bg-slate-900/60" @if (request('section') === 'balances' || request()->filled('user')) open @endif>
             <summary class="cursor-pointer list-none p-4 text-lg font-semibold text-white sm:p-5">Uploaded / downloaded credits &amp; starting balances <span aria-hidden="true" class="ml-2 text-slate-400">▾</span></summary>
