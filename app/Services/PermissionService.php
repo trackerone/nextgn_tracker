@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\User;
+use App\Services\Logging\AuditLogger;
+use App\Services\Moderation\TorrentModerationDelegation;
 use App\Services\Settings\SiteSettingsRepository;
+use App\Support\Roles\RoleLevel;
 use Illuminate\Support\Facades\DB;
 
 final class PermissionService
@@ -136,6 +139,12 @@ final class PermissionService
 
     public static function allow(?User $user, string $permission, mixed $context = null): bool
     {
+        return self::check($user, $permission);
+    }
+
+    /** @param  array<string, bool>|null  $snapshot */
+    private static function check(?User $user, string $permission, ?array $snapshot = null): bool
+    {
         if ($user === null || $user->isBanned() || $user->isDisabled()) {
             return false;
         }
@@ -154,7 +163,7 @@ final class PermissionService
             'rss.access', 'watch.access' => ['torrent.browse', 'torrent.download'],
             default => [],
         } as $requiredPermission) {
-            if (! self::allow($user, $requiredPermission)) {
+            if (! self::check($user, $requiredPermission, $snapshot)) {
                 return false;
             }
         }
@@ -165,6 +174,10 @@ final class PermissionService
             // The emergency sysop control plane cannot lock itself out.
             if ($role === 'sysop') {
                 return true;
+            }
+
+            if ($snapshot !== null) {
+                return $snapshot[$permission] ?? false;
             }
 
             $override = DB::table('user_permission_overrides')
@@ -249,5 +262,82 @@ final class PermissionService
         }
 
         return $result;
+    }
+
+    public static function outranks(User $actor, User $target): bool
+    {
+        return ! $actor->is($target) && $actor->roleLevel() > $target->roleLevel();
+    }
+
+    /** @return array<int, string> */
+    public static function assignableRoles(User $actor, User $target): array
+    {
+        if (! $actor->isAdmin() || $actor->is($target) || ! self::allow($actor, 'users.assign_role')) {
+            return [];
+        }
+        if ($actor->isSysop()) {
+            return User::ROLES;
+        }
+
+        return self::outranks($actor, $target)
+            ? array_filter(User::ROLES, static fn (string $role): bool => RoleLevel::forSlug($role) < RoleLevel::ADMIN_LEVEL)
+            : [];
+    }
+
+    /** @return array<string, string> */
+    public static function editableFeatures(User $actor, User $target): array
+    {
+        if (! $actor->isAdmin() || ! self::outranks($actor, $target) || ! self::allow($actor, 'users.manage')) {
+            return [];
+        }
+        if ($actor->isSysop()) {
+            return self::MANAGED_FEATURES;
+        }
+
+        // One snapshot per decision, never cached across requests or writes.
+        $overrides = DB::table('user_permission_overrides')->where('user_id', $actor->id)
+            ->pluck('allowed', 'permission')->map(static fn ($value): bool => (bool) $value)->all();
+        if (($overrides['moderation.approve'] ?? false) || ($overrides['moderation.reject'] ?? false)) {
+            $overrides['moderation.view'] ??= true;
+        }
+        $snapshot = $overrides + self::permissionsForRole(self::roleForUser($actor));
+
+        return array_filter(self::MANAGED_FEATURES, static fn (string $permission): bool => ! in_array($permission, ['users.assign_role', 'users.access', 'users.manage'], true)
+            && ! str_starts_with($permission, 'admin.') && ! str_starts_with($permission, 'system.')
+            && self::check($actor, $permission, $snapshot));
+    }
+
+    public static function assign(User $actor, User $target, string $role, string $reason): void
+    {
+        $reason = trim($reason);
+        abort_if($reason === '' || mb_strlen($reason) > 1000, 422);
+        DB::transaction(static function () use ($actor, $target, $role, $reason): void {
+            $operator = User::query()->lockForUpdate()->findOrFail($actor->id);
+            $user = User::query()->lockForUpdate()->findOrFail($target->id);
+            abort_unless(in_array($role, self::assignableRoles($operator, $user), true), 403);
+
+            $before = $user->role;
+            $revoked = [];
+            $tasks = array_values(TorrentModerationDelegation::TASKS);
+            if ($user->roleLevel() > RoleLevel::forSlug($role)) {
+                $defaults = array_keys(array_filter(self::permissionsForRole($role)));
+                $grants = DB::table('user_permission_overrides')
+                    ->where('user_id', $user->id)->where('allowed', true)
+                    ->whereNotIn('permission', $defaults);
+                $revoked = $grants->pluck('permission')->all();
+                $grants->delete();
+            }
+
+            $user->forceFill(['role' => $role])->save();
+            app(AuditLogger::class)->log('user.role_changed', $user, [
+                'actor_user_id' => $operator->id,
+                'target_user_id' => $user->id,
+                'old_role' => $before,
+                'new_role' => $role,
+                'revoked_permissions' => $revoked,
+                'revoked_moderation_delegations' => count(array_intersect($tasks, $revoked)),
+                'audit_reason' => $reason,
+            ]);
+        }, 3);
     }
 }

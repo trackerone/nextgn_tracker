@@ -56,6 +56,7 @@
                 <h2 class="text-lg font-semibold">{{ $target->name }}</h2>
                 <p class="text-sm text-slate-400">Member #{{ $target->id }} · {{ $target->role_label }} · {{ $target->email }}</p>
             </div>
+            @include('admin.users.access')
             @if ($canRename)
                 <form method="POST" action="{{ route('admin.users.name.update', $target) }}" class="space-y-4">
                     @csrf

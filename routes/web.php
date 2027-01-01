@@ -244,6 +244,8 @@ Route::middleware(['auth', $adminThrottle])->group(function (): void {
     Route::get('/admin/users', [UserNameController::class, 'index'])->name('admin.users.index');
     Route::patch('/admin/users/{user}/name', [UserNameController::class, 'update'])
         ->middleware('throttle:10,1')->name('admin.users.name.update');
+    Route::post('/admin/users/{user}/permission', [PermissionsController::class, 'updateUser'])
+        ->whereNumber('user')->name('admin.users.permission.update');
     Route::patch('/admin/users/{user}/role', [UserRoleController::class, 'update'])
         ->name('admin.users.role.update');
 });

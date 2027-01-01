@@ -20,7 +20,7 @@ return [
     'profile.view' => ['account.people', 'account.people.store', 'account.people.destroy', 'users.show'],
     'messages.access' => ['pm.index', 'pm.store', 'pm.create', 'pm.show', 'pm.messages.store'],
     'api.access' => ['account.api-keys.index', 'account.api-keys.store', 'account.api-keys.destroy', 'api.me.stats', 'api.user'],
-    'users.manage' => ['admin.users.index', 'admin.users.name.update'],
+    'users.manage' => ['admin.users.index', 'admin.users.permission.update', 'admin.users.name.update'],
     'users.assign_role' => ['admin.users.role.update'],
     'users.access,torrent.block' => ['sysop.access'],
     'invites.own' => ['account.invites'],

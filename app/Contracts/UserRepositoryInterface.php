@@ -18,5 +18,5 @@ interface UserRepositoryInterface
 
     public function allStaff(): Collection;
 
-    public function promoteToRole(User $user, string $roleSlug): void;
+    public function promoteToRole(User $user, string $roleSlug, string $reason): void;
 }

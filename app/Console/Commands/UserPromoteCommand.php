@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\AuthenticatesOperator;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\PermissionService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class UserPromoteCommand extends Command
 {
-    protected $signature = 'user:promote {email : Email address of the user} {roleSlug : Role slug to promote the user to}';
+    use AuthenticatesOperator;
+
+    protected $signature = 'user:promote {email : Email address of the user} {roleSlug : Role slug to promote the user to} {--reason=}';
 
     protected $description = 'Promote a user to the given role slug.';
 
@@ -35,9 +41,22 @@ class UserPromoteCommand extends Command
             return self::FAILURE;
         }
 
-        $user->forceFill([
-            'role' => $roleSlug,
-        ])->save();
+        $reason = trim((string) $this->option('reason'));
+        if ($reason === '' || mb_strlen($reason) > 1000) {
+            return self::FAILURE;
+        }
+
+        try {
+            $actor = $this->authenticateOperator(__('Operator email'), 'users.assign_role');
+            if (! $actor) {
+                return self::FAILURE;
+            }
+            PermissionService::assign($actor, $user, $roleSlug, $reason);
+        } catch (HttpExceptionInterface) {
+            return self::FAILURE;
+        } finally {
+            Auth::forgetGuards();
+        }
 
         $this->info("User '{$user->email}' promoted to role '{$role->name}' ({$role->slug}).");
 

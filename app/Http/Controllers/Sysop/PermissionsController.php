@@ -146,8 +146,11 @@ final class PermissionsController extends Controller
         return redirect()->route('sysop.permissions.index')->with('status', 'Role permissions saved. Changes take effect on the next request.');
     }
 
-    public function updateUser(Request $request, AuditLogger $audit): RedirectResponse
+    public function updateUser(Request $request, AuditLogger $audit, ?User $user = null): RedirectResponse
     {
+        if ($user !== null) {
+            $request->merge(['user_identifier' => (string) $user->id]);
+        }
         $validated = $request->validate([
             'user_identifier' => ['required', 'string', 'max:255'],
             'feature' => ['required', Rule::in(array_keys(PermissionService::MANAGED_FEATURES))],
@@ -171,14 +174,15 @@ final class PermissionsController extends Controller
         abort_if(PermissionService::roleForUser($target) === 'sysop', 403);
 
         $permission = PermissionService::MANAGED_FEATURES[$validated['feature']];
-        $previous = UserPermissionOverride::query()
-            ->where('user_id', $target->getKey())
-            ->where('permission', $permission)
-            ->first();
-        $before = $previous?->allowed;
         $state = $validated['state'];
 
-        DB::transaction(function () use ($target, $permission, $state, $audit, $request, $before, $reason): void {
+        DB::transaction(function () use ($target, $permission, $state, $audit, $request, $reason): void {
+            $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
+            $target = User::query()->lockForUpdate()->findOrFail($target->id);
+            abort_unless(in_array($permission, PermissionService::editableFeatures($actor, $target), true), 403);
+            $before = UserPermissionOverride::query()
+                ->where('user_id', $target->id)->where('permission', $permission)->first()?->allowed;
+
             if ($state === 'inherit') {
                 UserPermissionOverride::query()
                     ->where('user_id', $target->getKey())
@@ -200,6 +204,10 @@ final class PermissionsController extends Controller
                 'audit_reason' => $reason,
             ]);
         });
+
+        if ($user !== null) {
+            return back();
+        }
 
         return redirect()->route('sysop.permissions.index')->with('status', 'Individual permission updated.');
     }
@@ -270,7 +278,7 @@ final class PermissionsController extends Controller
         abort_unless($request->user()?->isSysop(), 403);
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
-            'upload_gb' => ['required', 'integer', 'min:0', 'max:9000000000'],
+            'upload_gb' => ['required', 'integer', 'min:0', 'max:8589934591'],
             'ratio' => ['required', 'numeric', 'decimal:0,6', 'min:0', 'max:1000000'],
             'audit_reason' => ['required', 'string', 'max:1000'],
         ]);

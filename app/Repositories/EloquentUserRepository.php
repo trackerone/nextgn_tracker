@@ -43,7 +43,7 @@ class EloquentUserRepository implements UserRepositoryInterface
             ->get();
     }
 
-    public function promoteToRole(User $user, string $roleSlug): void
+    public function promoteToRole(User $user, string $roleSlug, string $reason): void
     {
         $role = $this->roles->findBySlug($roleSlug);
 
@@ -51,8 +51,8 @@ class EloquentUserRepository implements UserRepositoryInterface
             return;
         }
 
-        $user->forceFill([
-            'role' => $roleSlug,
-        ])->save();
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 403);
+        \App\Services\PermissionService::assign($actor, $user, $roleSlug, $reason);
     }
 }

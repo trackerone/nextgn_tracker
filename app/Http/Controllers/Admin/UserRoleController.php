@@ -6,17 +6,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Services\Logging\AuditLogger;
-use App\Services\Moderation\TorrentModerationDelegation;
+use App\Services\PermissionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class UserRoleController extends Controller
 {
-    public function __construct(private readonly AuditLogger $auditLogger)
+    public function __construct()
     {
         $this->middleware(['auth', 'permission:users.assign_role']);
     }
@@ -41,40 +39,7 @@ class UserRoleController extends Controller
             ]);
         }
 
-        $oldRole = $user->resolveRoleIdentifier() ?? User::ROLE_USER;
-        $newRole = (string) $data['role'];
-
-        abort_if(
-            ($oldRole === User::ROLE_SYSOP || $newRole === User::ROLE_SYSOP) && ! $actor->isSysop(),
-            403,
-            'Only sysops may assign or remove the sysop role.'
-        );
-
-        $wasStaff = $user->isStaff();
-        $willBeStaff = in_array($newRole, [User::ROLE_MODERATOR, User::ROLE_ADMIN, User::ROLE_SYSOP], true);
-
-        DB::transaction(function () use ($user, $actor, $newRole, $oldRole, $auditReason, $wasStaff, $willBeStaff): void {
-            $user->forceFill(['role' => $newRole])->save();
-
-            // A staff demotion must never reactivate older individual queue
-            // grants from before a promotion. Revoke in the same transaction.
-            $revokedDelegations = 0;
-            if ($wasStaff && ! $willBeStaff) {
-                $revokedDelegations = DB::table('user_permission_overrides')
-                    ->where('user_id', $user->getKey())
-                    ->whereIn('permission', array_values(TorrentModerationDelegation::TASKS))
-                    ->delete();
-            }
-
-            $this->auditLogger->log('user.role_changed', $user, [
-                'actor_user_id' => $actor->id,
-                'target_user_id' => $user->id,
-                'old_role' => $oldRole,
-                'new_role' => $newRole,
-                'revoked_moderation_delegations' => $revokedDelegations,
-                'audit_reason' => $auditReason,
-            ]);
-        });
+        PermissionService::assign($actor, $user, (string) $data['role'], $auditReason);
 
         return redirect()->back()->with('status', 'Role updated.');
     }

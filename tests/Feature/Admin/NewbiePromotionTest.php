@@ -29,7 +29,7 @@ it('requires sysop, thresholds and a reason before enabling hourly promotion', f
     $this->actingAs(User::factory()->create(['role' => 'admin']))->patch($url, $payload)->assertForbidden();
     $this->actingAs(User::factory()->create(['role' => 'sysop']));
     $this->patch($url, ['enabled' => 1])->assertSessionHasErrors(['upload_gb', 'ratio', 'audit_reason']);
-    $this->get(route('sysop.permissions.index'))->assertOk()->assertSee('Newbie promotion');
+    $this->get(route('sysop.permissions.index'))->assertOk()->assertSee('Newbie promotion')->assertSee('Minimum upload (GiB)');
 
     $this->artisan('users:promote-newbies')->assertSuccessful();
     expect(app(SiteSettingsRepository::class)->getJson('roles.newbie_promotion'))->toBe([]);
@@ -44,13 +44,13 @@ it('checks both inclusive traffic thresholds, excludes starting balances and log
     $settings->set(UserRatioBalance::DEFAULT_UPLOADED_GIB, 100, 'float');
     $settings->set(UserRatioBalance::DEFAULT_DOWNLOADED_GIB, 1, 'float');
     $cases = [
-        [2_000_000_000, 1_000_000_000, [], 'user'],
-        [2_000_000_000, 0, [], 'user'],
-        [1_999_999_999, 0, [], 'newbie'],
-        [2_000_000_000, 1_000_000_001, [], 'newbie'],
-        [2_000_000_000, 0, ['is_banned' => true], 'newbie'],
-        [2_000_000_000, 0, ['is_disabled' => true], 'newbie'],
-        [2_000_000_000, 0, ['role' => 'uploader'], 'uploader'],
+        [2_147_483_648, 1_073_741_824, [], 'user'],
+        [2_147_483_648, 0, [], 'user'],
+        [2_147_483_647, 0, [], 'newbie'],
+        [2_147_483_648, 1_073_741_825, [], 'newbie'],
+        [2_147_483_648, 0, ['is_banned' => true], 'newbie'],
+        [2_147_483_648, 0, ['is_disabled' => true], 'newbie'],
+        [2_147_483_648, 0, ['role' => 'uploader'], 'uploader'],
     ];
     $users = [];
     foreach ($cases as [$up, $down, $attributes, $expected]) {
@@ -84,7 +84,7 @@ it('checks both inclusive traffic thresholds, excludes starting balances and log
 
 it('respects manual demotion until explicit sysop release', function (string $role): void {
     $target = User::factory()->create(['role' => 'user']);
-    UserStat::updateOrCreate(['user_id' => $target->id], ['uploaded_bytes' => 2_000_000_000, 'downloaded_bytes' => 0]);
+    UserStat::updateOrCreate(['user_id' => $target->id], ['uploaded_bytes' => 2_147_483_648, 'downloaded_bytes' => 0]);
     $sysop = User::factory()->create(['role' => 'sysop']);
     $reason = ['audit_reason' => 'Manual review'];
     $this->actingAs($sysop)->patch(route('sysop.permissions.promotion'), [
@@ -99,7 +99,8 @@ it('respects manual demotion until explicit sysop release', function (string $ro
     $url = route('sysop.permissions.release', $target);
     $this->actingAs(User::factory()->create(['role' => 'admin']))->patch($url, $reason)->assertForbidden();
     $this->actingAs($sysop)->get(route('sysop.permissions.index', ['user' => $target->id]))
-        ->assertOk()->assertSee('Remove block');
+        ->assertOk()->assertDontSee('Remove block');
+    $this->get(route('admin.users.index', ['user' => $target->id]))->assertOk()->assertSee('Remove block');
     $this->patch($url, [])->assertSessionHasErrors('audit_reason');
     $this->patch($url, $reason)->assertRedirect();
     $this->artisan('users:promote-newbies')->assertSuccessful();
