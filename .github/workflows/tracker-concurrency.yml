@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'tests/Benchmarks/ConcurrentAnnounces.php'
+      - 'tests/Benchmarks/UserTorrentConcurrency.php'
+      - 'app/Services/UserTorrentService.php'
       - '.github/workflows/tracker-concurrency.yml'
 
 permissions:
@@ -81,3 +83,8 @@ jobs:
           set -eo pipefail
           php tests/Benchmarks/ConcurrentAnnounces.php | tee "$RUNNER_TEMP/announce-results"
           grep -Fxq 'VERIFIED identities, credits and refreshed swarm counts' "$RUNNER_TEMP/announce-results"
+
+      - name: Verify concurrent ratio, HnR and completion accounting
+        run: |
+          php artisan migrate:fresh --force
+          php tests/Benchmarks/UserTorrentConcurrency.php
