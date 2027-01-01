@@ -23,6 +23,9 @@
             </form>
         @endif
         @if ($features)
+            @if ($target->role === 'newbie' && isset($features['messages']))
+                <p class="text-sm text-amber-200"><code>messages.access</code> · Allow does not let newbies start conversations. They can reply only to the staff member who contacted them, in that conversation. Deny also blocks staff messages and replies.</p>
+            @endif
             @php
                 $overrides = \App\Models\UserPermissionOverride::where('user_id', $target->id)->pluck('allowed', 'permission');
             @endphp

@@ -198,8 +198,13 @@ it('keeps newbie messages reply-only with an explicit Allow', function (): void 
 });
 
 it('explains the newbie message restriction to sysop', function (): void {
+    $newbie = User::factory()->create(['role' => 'newbie']);
     $this->actingAs(User::factory()->create(['role' => 'sysop']))
         ->get(route('sysop.permissions.index'))->assertOk()
+        ->assertSee('Reply only, even when enabled.')
+        ->assertSee('Allow does not let newbies start conversations')
+        ->assertSee('Deny also blocks staff messages and replies');
+    $this->get(route('admin.users.index', ['user' => $newbie->id]))->assertOk()
         ->assertSee('Allow does not let newbies start conversations')
         ->assertSee('Deny also blocks staff messages and replies');
 });
