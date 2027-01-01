@@ -80,6 +80,7 @@ final class PermissionsController extends Controller
             ],
             'creditDefaults' => $balances->registrationDefaults(),
             'creditIdentifier' => $identifier,
+            'promotion' => $settings->getJson('roles.newbie_promotion'),
             'creditTarget' => $target,
             'creditBalance' => $target instanceof User ? $balances->totals($target) : null,
             'invites' => Invite::query()->with('inviter')->latest('created_at')
@@ -262,5 +263,43 @@ final class PermissionsController extends Controller
         });
 
         return redirect()->route('sysop.permissions.index')->with('status', 'Moderation delegation updated.');
+    }
+
+    public function promotion(Request $request, SiteSettingsRepository $settings, AuditLogger $audit): RedirectResponse
+    {
+        abort_unless($request->user()?->isSysop(), 403);
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'upload_gb' => ['required', 'integer', 'min:0', 'max:9000000000'],
+            'ratio' => ['required', 'numeric', 'decimal:0,6', 'min:0', 'max:1000000'],
+            'audit_reason' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $limits = [
+            'enabled' => $request->boolean('enabled'),
+            'upload_gb' => (int) $data['upload_gb'],
+            'ratio' => (float) $data['ratio'],
+        ];
+        DB::transaction(function () use ($settings, $audit, $limits, $data): void {
+            $settings->set('roles.newbie_promotion', $limits, 'json');
+            $audit->log('promotion.settings', null, $limits + ['audit_reason' => trim($data['audit_reason'])]);
+        });
+
+        return back();
+    }
+
+    public function releasePromotion(Request $request, User $user, AuditLogger $audit): RedirectResponse
+    {
+        abort_unless($request->user()?->isSysop(), 403);
+        $data = $request->validate(['audit_reason' => ['required', 'string', 'max:1000']]);
+
+        DB::transaction(function () use ($user, $data, $audit): void {
+            $target = User::query()->whereKey($user->id)->where('role', User::ROLE_NEWBIE)
+                ->where('promotion_blocked', true)->lockForUpdate()->firstOrFail();
+            $target->forceFill(['promotion_blocked' => false])->save();
+            $audit->log('promotion.released', $target, ['audit_reason' => trim($data['audit_reason'])]);
+        });
+
+        return back();
     }
 }

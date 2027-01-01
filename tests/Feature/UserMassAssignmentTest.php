@@ -36,10 +36,12 @@ final class UserMassAssignmentTest extends TestCase
             'is_banned' => true,
             'is_disabled' => true,
             'is_staff' => true,
+            'promotion_blocked' => true,
         ]);
 
         $this->assertSame('Filled User', $filledUser->name);
         $this->assertNull($filledUser->getAttribute('role'));
+        $this->assertNull($filledUser->getAttribute('promotion_blocked'));
         $this->assertNull($filledUser->role_id);
         $this->assertNull($filledUser->passkey);
         $this->assertFalse((bool) $filledUser->is_banned);
@@ -56,9 +58,11 @@ final class UserMassAssignmentTest extends TestCase
             'is_banned' => true,
             'is_disabled' => true,
             'is_staff' => true,
+            'promotion_blocked' => true,
         ])->refresh();
 
-        $this->assertSame(User::ROLE_USER, $user->role);
+        $this->assertSame(User::ROLE_NEWBIE, $user->role);
+        $this->assertFalse((bool) $user->promotion_blocked);
         $this->assertNull($user->role_id);
         $this->assertNotSame('attacker-controlled-passkey', $user->passkey);
         $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', (string) $user->passkey);
@@ -78,7 +82,7 @@ final class UserMassAssignmentTest extends TestCase
         $this->assertSame('Safe User', $user->name);
         $this->assertSame('safe-user@example.test', $user->email);
         $this->assertTrue(Hash::check('correct-horse-battery-staple', $user->password));
-        $this->assertSame(User::ROLE_USER, $user->role);
+        $this->assertSame(User::ROLE_NEWBIE, $user->role);
         $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', (string) $user->passkey);
     }
 

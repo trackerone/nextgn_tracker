@@ -74,6 +74,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'promotion_blocked',
         'session_generation',
         'passkey',
         'rss_token',
@@ -100,6 +101,10 @@ class User extends Authenticatable implements MustVerifyEmail
     protected static function booted(): void
     {
         static::updating(static function (User $user): void {
+            if ($user->isDirty('role') && $user->role === self::ROLE_NEWBIE) {
+                $user->setAttribute('promotion_blocked', true);
+            }
+
             if ($user->isDirty('password')) {
                 $user->setAttribute('session_generation', bin2hex(random_bytes(16)));
             }
@@ -111,7 +116,7 @@ class User extends Authenticatable implements MustVerifyEmail
             // Only set a default role if role was NOT explicitly provided (tests can set role=null).
             if (! array_key_exists('role', $attributes)) {
                 $user->forceFill([
-                    'role' => self::ROLE_USER,
+                    'role' => self::ROLE_NEWBIE,
                 ]);
             }
 
