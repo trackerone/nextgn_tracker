@@ -28,6 +28,7 @@ final class AdminTwoFactorAuthenticationTest extends TestCase
     {
         config(['security.admin_two_factor.required' => false]);
         $this->assertDatabaseCount('users', 0);
+        $this->assertArrayHasKey('app:create-sysop', \Illuminate\Support\Facades\Artisan::all());
         $password = 'Local-Only-83!twelve';
         $this->artisan('app:create-sysop')->expectsQuestion('Name', 'Founder')
             ->expectsQuestion('Email', 'founder@example.test')
