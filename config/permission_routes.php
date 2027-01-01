@@ -43,5 +43,5 @@ return [
     'admin.registration' => ['sysop.registration.update'],
     'system.settings' => ['api.admin.metadata.rotten', 'sysop.settings.edit', 'sysop.settings.update', 'sysop.torrents.metadata-source'],
     'system.operations' => ['api.discovery.explainability', 'api.discovery.health', 'api.recommendations.candidates', 'api.recommendations.engine', 'api.recommendations.explainability', 'api.recommendations.health', 'api.recommendations.output', 'api.recommendations.preview', 'api.recommendations.signals', 'api.recommendations.torrents', 'sysop.logs.index', 'sysop.operations.index', 'sysop.operations.alerts.action', 'sysop.operations.diagnostics.run', 'sysop.operations.discovery', 'sysop.operations.runtime-jobs.toggle', 'sysop.operations.support-bundle'],
-    'permissions.manage' => ['sysop.permissions.index', 'sysop.permissions.promotion', 'sysop.permissions.release', 'sysop.permissions.moderation.update', 'sysop.permissions.roles.update', 'sysop.permissions.users.update'],
+    'permissions.manage' => ['forums.access.update', 'sysop.permissions.index', 'sysop.permissions.promotion', 'sysop.permissions.release', 'sysop.permissions.moderation.update', 'sysop.permissions.roles.update', 'sysop.permissions.users.update'],
 ];

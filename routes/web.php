@@ -291,8 +291,9 @@ Route::middleware(['auth', $moderationThrottle])->prefix('staff')->name('staff.'
 | FORUM
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'permission:forum.access', 'throttle:60,1'])->group(function (): void {
+Route::middleware(['auth', 'permission:forum.access', 'throttle:60,1', \App\Http\Middleware\EnsureForumAccess::class])->group(function (): void {
     Route::post('/forums', [TopicController::class, 'storeForum'])->name('forums.store');
+    Route::patch('/forums/{forum}/access', [TopicController::class, 'updateAccess'])->name('forums.access.update');
     Route::get('/forums/{forum}', [TopicController::class, 'index'])->name('forums.show');
     Route::get('/forums/{forum}/topics/create', [TopicController::class, 'create'])->name('forums.topics.create');
     Route::post('/forums/{forum}/topics', [TopicController::class, 'store'])->name('forums.topics.store');
@@ -304,7 +305,7 @@ Route::middleware(['auth', 'permission:forum.access', 'throttle:60,1'])->group(f
     Route::post('/topics/{topic}/posts', [PostController::class, 'store'])->name('topics.posts.store');
 });
 
-Route::middleware(['auth', 'permission:forum.access', 'throttle:60,1'])->group(function (): void {
+Route::middleware(['auth', 'permission:forum.access', 'throttle:60,1', \App\Http\Middleware\EnsureForumAccess::class])->group(function (): void {
     Route::patch('/topics/{topic}', [TopicController::class, 'update'])->name('topics.update');
 
     Route::post('/topics/{topic}/lock', [TopicController::class, 'toggleLock'])

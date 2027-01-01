@@ -5,19 +5,37 @@
     <header class="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
         <div><h1 class="text-3xl font-bold">Community forum</h1><p class="mt-2 text-sm text-slate-400">Discuss releases, requests and community life.</p></div>
         @can('create', \App\Models\Forum::class)
-            <details class="w-full">
+            <details class="w-full" @if ($errors->any() && old('access_form') === 'create') open @endif>
                 <summary class="cursor-pointer font-semibold text-brand">Create forum</summary>
                 <form method="POST" action="{{ route('forums.store') }}" class="mt-3 flex flex-wrap items-end gap-3">
                     @csrf
                     <label>Forum name
                         <input required name="name" minlength="2" maxlength="100" value="{{ old('name') }}" class="mt-1 block rounded-xl border border-slate-700 bg-slate-950 px-3 py-2">
                     </label>
+                    @if (auth()->user()->isSysop())
+                        @include('forum.access-fields', ['currentForum' => null])
+                    @else
+                        <p class="w-full text-sm text-slate-400">New forums use existing forum permissions without additional role limits. Only Sysop can change these limits.</p>
+                    @endif
                     <button class="rounded-xl bg-brand px-4 py-2 font-semibold text-slate-950" type="submit">Create forum</button>
                 </form>
             </details>
-            @error('name')<p role="alert" class="text-red-300">{{ $message }}</p>@enderror
         @endcan
     </header>
+    @if ($errors->any())
+        <p role="alert" class="text-red-300">{{ $errors->first() }}</p>
+    @endif
+    @if ($forum && auth()->user()->isSysop())
+        <details class="rounded-2xl border border-slate-800 bg-slate-900 p-5" @if ($errors->any() && old('access_form') === 'edit') open @endif>
+            <summary class="cursor-pointer font-semibold text-brand">Edit access for {{ $forum->name }}</summary>
+            <form method="POST" action="{{ route('forums.access.update', $forum) }}" class="mt-4 space-y-4">
+                @csrf
+                @method('PATCH')
+                @include('forum.access-fields', ['currentForum' => $forum])
+                <button class="rounded-xl bg-brand px-4 py-2 font-semibold text-slate-950">Save access</button>
+            </form>
+        </details>
+    @endif
     <nav aria-label="Forums" class="flex flex-wrap gap-3 text-sm">
         <a href="{{ route('topics.index') }}" @if (!$forum) aria-current="page" @endif class="rounded-xl bg-slate-800 px-4 py-2 text-brand">All topics</a>
         @foreach ($forums as $section)

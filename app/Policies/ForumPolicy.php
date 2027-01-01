@@ -17,6 +17,6 @@ final class ForumPolicy
 
     public function startThread(User $user, Forum $forum): bool
     {
-        return $user->hasVerifiedEmail() && PermissionService::allow($user, 'forum.post');
+        return $forum->permits($user, true) && $user->hasVerifiedEmail() && PermissionService::allow($user, 'forum.post');
     }
 }

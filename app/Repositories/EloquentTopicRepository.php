@@ -5,14 +5,25 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Contracts\TopicRepositoryInterface;
+use App\Models\Forum;
 use App\Models\Topic;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class EloquentTopicRepository implements TopicRepositoryInterface
 {
-    public function paginate(int $perPage = 50, ?int $forumId = null): LengthAwarePaginator
+    public function paginate(User $viewer, int $perPage = 50, ?int $forumId = null): LengthAwarePaginator
     {
+        $visible = Forum::query()->readableBy($viewer);
+        $generalVisible = (clone $visible)->where('name', 'General')->exists();
+
         return Topic::query()
+            ->where(static function ($query) use ($visible, $generalVisible): void {
+                $query->whereIn('forum_id', $visible->select('id'));
+                if ($generalVisible) {
+                    $query->orWhereNull('forum_id');
+                }
+            })
             ->when($forumId !== null, static fn ($query) => $query->where('forum_id', $forumId))
             ->select(['id', 'forum_id', 'user_id', 'slug', 'title', 'is_locked', 'is_pinned', 'created_at', 'updated_at'])
             ->with([
