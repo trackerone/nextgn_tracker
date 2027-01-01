@@ -125,3 +125,36 @@ it('does not let a member initiate a conversation with a newbie', function (): v
     ])->assertForbidden();
     $this->assertDatabaseCount('conversations', 0);
 });
+
+it('persists denial ownership across later role changes', function (): void {
+    $actor = User::factory()->create(['role' => 'sysop']);
+    $admin = User::factory()->create(['role' => 'admin']);
+    $member = User::factory()->create();
+    $url = route('admin.users.permission.update', $member);
+    $input = ['feature' => 'messages', 'audit_reason' => 'Review'];
+    $this->actingAs($actor)->post($url, ['state' => 'deny'] + $input)->assertRedirect();
+    $actor->forceFill(['role' => 'user'])->save();
+    $this->actingAs($admin)->post($url, ['state' => 'inherit'] + $input)->assertForbidden();
+    $this->get(route('users.show', $member->publicProfileRouteKey()))->assertOk()->assertDontSee('value="messages"', false);
+});
+
+it('checks staff recipient permissions on newbie replies', function (): void {
+    $staff = User::factory()->create(['role' => 'moderator']);
+    $new = User::factory()->create(['role' => 'newbie']);
+    $this->actingAs($staff)->post('/pm', [
+        'recipient_slug' => $new->public_slug, 'body_md' => 'Contact',
+    ])->assertRedirect();
+    $chat = Conversation::sole();
+    UserPermissionOverride::create(['user_id' => $staff->id, 'permission' => 'messages.access', 'allowed' => false]);
+    $this->actingAs($new)->post(route('pm.messages.store', $chat), ['body_md' => 'Blocked reply'])->assertForbidden();
+    $this->assertDatabaseCount('messages', 1);
+});
+
+it('keeps new thread and list authors public only', function (): void {
+    $owner = User::factory()->create();
+    $this->actingAs($owner)->postJson('/topics', ['title' => 'New topic', 'body_md' => 'First post'])->assertCreated();
+    $list = $this->getJson('/topics')->assertOk();
+    foreach (['data.0.author', 'data.0.latest_post.author'] as $path) {
+        expect(array_keys($list->json($path)))->toEqualCanonicalizing(['id', 'name', 'public_slug']);
+    }
+});

@@ -55,7 +55,7 @@ class Conversation extends Model
 
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
-        $query->forUser((int) $user->id);
+        $this->scopeForUser($query, (int) $user->id);
         if ($user->role !== User::ROLE_NEWBIE) {
             return PermissionService::allow($user, 'messages.access') ? $query : $query->whereRaw('1 = 0');
         }

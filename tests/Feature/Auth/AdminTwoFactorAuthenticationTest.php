@@ -54,6 +54,26 @@ final class AdminTwoFactorAuthenticationTest extends TestCase
         $this->post('/login', $credentials)->assertRedirect(route('admin-two-factor.challenge'));
     }
 
+    public function test_installation_refuses_an_existing_sysop_and_does_not_take_password_arguments(): void
+    {
+        $command = \Illuminate\Support\Facades\Artisan::all()['app:create-sysop'];
+        $this->assertFalse($command->getDefinition()->hasArgument('password'));
+        $this->assertFalse($command->getDefinition()->hasOption('password'));
+        User::factory()->create(['role' => User::ROLE_SYSOP, 'is_disabled' => true]);
+        $this->artisan('app:create-sysop')->assertFailed();
+        $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_failed_confirmation_does_not_create_an_account(): void
+    {
+        $this->artisan('app:create-sysop')->expectsQuestion('Name', 'Founder')
+            ->expectsQuestion('Email', 'founder@example.test')
+            ->expectsQuestion('Password', 'Local-Only-83!twelve')
+            ->expectsQuestion('Confirm password', 'different')->assertFailed();
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'user.sysop_created']);
+    }
+
     public function test_member_login_is_unchanged_when_admin_two_factor_is_required(): void
     {
         $member = User::factory()->create();

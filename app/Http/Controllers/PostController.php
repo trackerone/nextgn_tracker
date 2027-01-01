@@ -63,11 +63,12 @@ class PostController extends Controller
     public function update(UpdatePostRequest $request, Post $post): Response
     {
         $this->authorize('update', $post);
-
         $data = $request->validated();
         $html = $this->markdownService->render($data['body_md']);
 
         DB::transaction(function () use ($post, $data, $html) {
+            $post->setRelation('topic', $post->topic()->lockForUpdate()->firstOrFail());
+            $this->authorize('update', $post);
             $post->revisions()->create([
                 'user_id' => $post->user_id,
                 'body_md' => $post->body_md,
@@ -89,9 +90,11 @@ class PostController extends Controller
 
     public function destroy(Request $request, Post $post): Response
     {
-        $this->authorize('delete', $post);
-
-        $post->delete();
+        DB::transaction(function () use ($post): void {
+            $post->setRelation('topic', $post->topic()->lockForUpdate()->firstOrFail());
+            $this->authorize('delete', $post);
+            $post->delete();
+        });
 
         if (! $request->expectsJson()) {
             return $this->topicRedirect($post, 'Post removed.');
