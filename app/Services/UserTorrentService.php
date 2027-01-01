@@ -8,7 +8,7 @@ use App\Models\Torrent;
 use App\Models\User;
 use App\Models\UserTorrent;
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 class UserTorrentService
 {
@@ -20,24 +20,35 @@ class UserTorrentService
         ?string $event,
         CarbonInterface $announcedAt,
     ): UserTorrent {
-        UserTorrent::query()->insertOrIgnore([
-            'user_id' => $user->getKey(),
-            'torrent_id' => $torrent->getKey(),
-            'uploaded' => 0,
-            'downloaded' => 0,
-            'created_at' => $announcedAt,
-            'updated_at' => $announcedAt,
-        ]);
+        $identity = ['user_id' => $user->getKey(), 'torrent_id' => $torrent->getKey()];
 
-        $userTorrent = UserTorrent::query()
-            ->where('user_id', $user->getKey())
-            ->where('torrent_id', $torrent->getKey())
-            ->lockForUpdate()
-            ->first();
+        // Probe without a gap lock. The announce transaction serializes this
+        // user, but a simultaneous grab can still create the unique pair.
+        if (! UserTorrent::query()->where($identity)->exists()) {
+            $fresh = new UserTorrent($identity + [
+                'uploaded' => max(0, $uploaded),
+                'downloaded' => max(0, $downloaded),
+                'last_announce_at' => $announcedAt,
+            ]);
+            $fresh->setCreatedAt($announcedAt)->setUpdatedAt($announcedAt);
 
-        if (! $userTorrent instanceof UserTorrent) {
-            throw new ModelNotFoundException('User torrent row could not be resolved for announce update.');
+            try {
+                $fresh->save();
+                if ($event !== 'completed') {
+                    return $fresh;
+                }
+
+                // The caller uses wasChanged to increment completions once.
+                $fresh->completed_at = $announcedAt;
+                $fresh->save();
+
+                return $fresh;
+            } catch (UniqueConstraintViolationException) {
+                // A locking read sees the winning row even under REPEATABLE READ.
+            }
         }
+
+        $userTorrent = UserTorrent::query()->where($identity)->lockForUpdate()->firstOrFail();
 
         $userTorrent->fill([
             'uploaded' => max((int) ($userTorrent->uploaded ?? 0), $uploaded),
