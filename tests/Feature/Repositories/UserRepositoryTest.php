@@ -28,7 +28,8 @@ class UserRepositoryTest extends TestCase
         $userRole = Role::query()->where('slug', 'user')->firstOrFail();
         $user = User::factory()->create(['role_id' => $userRole->getKey()]);
 
-        $repository->promoteToRole($user, 'moderator');
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $repository->promoteToRole($user, 'moderator', 'Review');
 
         $this->assertSame(User::ROLE_MODERATOR, $user->fresh()->role);
         $this->assertSame($userRole->getKey(), $user->fresh()->role_id);
@@ -40,7 +41,7 @@ class UserRepositoryTest extends TestCase
         $userRole = Role::query()->where('slug', 'power_user')->firstOrFail();
         $user = User::factory()->create(['role_id' => $userRole->getKey()]);
 
-        $repository->promoteToRole($user, 'missing-role');
+        $repository->promoteToRole($user, 'missing-role', 'Review');
 
         $this->assertSame($userRole->getKey(), $user->fresh()->role_id);
         $this->assertSame(User::ROLE_USER, $user->fresh()->role);

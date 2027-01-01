@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Models\Torrent;
 use App\Models\User;
 use App\Services\Logging\AuditLogger;
+use App\Services\PermissionService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -27,12 +28,16 @@ final class ChangeAccess
             'reason' => ['required', 'string', 'max:500'],
         ])->validate();
 
-        DB::transaction(static function () use ($audit, $data): void {
+        DB::transaction(static function () use ($audit, $data, $actor): void {
             $user = $data['kind'] === 'user';
             $target = $user
                 ? User::query()->lockForUpdate()->findOrFail((int) $data['id'])
                 : Torrent::query()->lockForUpdate()->findOrFail((int) $data['id']);
-            abort_if($target instanceof User && $target->isSysop(), 403);
+            if ($target instanceof User) {
+                $operator = User::query()->lockForUpdate()->findOrFail($actor->id);
+                abort_unless(PermissionService::allow($operator, 'users.access')
+                    && PermissionService::outranks($operator, $target), 403);
+            }
             $operation = $data['operation'];
             $field = match ($operation) {
                 'ban', 'unban' => 'is_banned',
@@ -47,6 +52,6 @@ final class ChangeAccess
             $audit->log('access.'.$data['kind'].'.'.$operation, $target, [
                 'reason' => $data['reason'], 'field' => $field, 'before' => $before, 'after' => $after,
             ]);
-        });
+        }, 3);
     }
 }

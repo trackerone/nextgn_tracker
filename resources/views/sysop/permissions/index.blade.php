@@ -88,8 +88,8 @@
                 @method('PATCH')
                 <input type="hidden" name="enabled" value="0">
                 <label><input type="checkbox" name="enabled" value="1" @checked($promotion['enabled'] ?? false)> Enabled</label>
-                <label>Minimum upload (GB)
-                    <input class="block rounded bg-slate-950" type="number" min="0" max="9000000000" name="upload_gb" required value="{{ $promotion['upload_gb'] ?? '' }}">
+                <label>Minimum upload (GiB)
+                    <input class="block rounded bg-slate-950" type="number" min="0" max="8589934591" name="upload_gb" required value="{{ $promotion['upload_gb'] ?? '' }}">
                 </label>
                 <label>Minimum ratio
                     <input class="block rounded bg-slate-950" type="number" min="0" max="1000000" step="0.000001" name="ratio" required value="{{ $promotion['ratio'] ?? '' }}">
@@ -99,17 +99,6 @@
                 </label>
                 <button class="rounded bg-sky-700 px-4 py-2 text-white">Save promotion settings</button>
             </form>
-            @if ($creditTarget?->role === 'newbie' && $creditTarget->promotion_blocked)
-                <form method="POST" action="{{ route('sysop.permissions.release', $creditTarget) }}" class="flex flex-wrap items-center gap-3">
-                    @csrf
-                    @method('PATCH')
-                    <span>Automatic promotion blocked for {{ $creditTarget->name }}</span>
-                    <label>Audit reason <input class="rounded bg-slate-950" name="audit_reason" required maxlength="1000"></label>
-                    <button class="rounded bg-sky-700 px-4 py-2 text-white">Remove block</button>
-                </form>
-            @else
-                <p class="text-sm text-slate-400">Look up a demoted account under Balances &amp; credits to remove its promotion block here.</p>
-            @endif
         </section>
     @endif
 

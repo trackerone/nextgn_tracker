@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\User;
+use App\Services\Logging\AuditLogger;
+use App\Services\Moderation\TorrentModerationDelegation;
 use App\Services\Settings\SiteSettingsRepository;
+use App\Support\Roles\RoleLevel;
 use Illuminate\Support\Facades\DB;
 
 final class PermissionService
@@ -249,5 +252,66 @@ final class PermissionService
         }
 
         return $result;
+    }
+
+    public static function outranks(User $actor, User $target): bool
+    {
+        return ! $actor->is($target) && $actor->roleLevel() > $target->roleLevel();
+    }
+
+    public static function canAssign(User $actor, User $target, string $role): bool
+    {
+        return $actor->isAdmin() && ! $actor->is($target)
+            && self::allow($actor, 'users.assign_role')
+            && in_array($role, User::ROLES, true)
+            && ($actor->isSysop() || (self::outranks($actor, $target)
+                && RoleLevel::forSlug($role) < RoleLevel::ADMIN_LEVEL));
+    }
+
+    public static function canOverride(User $actor, User $target, string $permission): bool
+    {
+        if (! $actor->isAdmin() || ! self::outranks($actor, $target)
+            || ! self::allow($actor, 'users.manage')
+            || ! in_array($permission, self::MANAGED_FEATURES, true)) {
+            return false;
+        }
+
+        return $actor->isSysop() || (! in_array($permission, ['users.assign_role', 'users.access', 'users.manage'], true)
+            && ! str_starts_with($permission, 'admin.') && ! str_starts_with($permission, 'system.')
+            && self::allow($actor, $permission));
+    }
+
+    public static function assign(User $actor, User $target, string $role, string $reason): void
+    {
+        $reason = trim($reason);
+        abort_if($reason === '' || mb_strlen($reason) > 1000, 422);
+        DB::transaction(static function () use ($actor, $target, $role, $reason): void {
+            $operator = User::query()->lockForUpdate()->findOrFail($actor->id);
+            $user = User::query()->lockForUpdate()->findOrFail($target->id);
+            abort_unless(self::canAssign($operator, $user, $role), 403);
+
+            $before = $user->role;
+            $revoked = [];
+            $tasks = array_values(TorrentModerationDelegation::TASKS);
+            if ($user->roleLevel() > RoleLevel::forSlug($role)) {
+                $defaults = array_keys(array_filter(self::permissionsForRole($role)));
+                $grants = DB::table('user_permission_overrides')
+                    ->where('user_id', $user->id)->where('allowed', true)
+                    ->whereNotIn('permission', $defaults);
+                $revoked = $grants->pluck('permission')->all();
+                $grants->delete();
+            }
+
+            $user->forceFill(['role' => $role])->save();
+            app(AuditLogger::class)->log('user.role_changed', $user, [
+                'actor_user_id' => $operator->id,
+                'target_user_id' => $user->id,
+                'old_role' => $before,
+                'new_role' => $role,
+                'revoked_permissions' => $revoked,
+                'revoked_moderation_delegations' => count(array_intersect($tasks, $revoked)),
+                'audit_reason' => $reason,
+            ]);
+        }, 3);
     }
 }

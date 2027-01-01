@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\UserStat;
 use App\Services\Logging\AuditLogger;
 use App\Services\Settings\SiteSettingsRepository;
+use App\Services\Tracker\UserRatioBalance;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +25,11 @@ final class PromoteNewbies extends Command
             return self::SUCCESS;
         }
 
-        $minimum = $limits['upload_gb'] * 1_000_000_000;
+        // Keep the stored phase-one key so existing settings survive deployment.
+        if ($limits['upload_gb'] > 8_589_934_591) {
+            return self::SUCCESS;
+        }
+        $minimum = UserRatioBalance::toBytes((float) $limits['upload_gb']);
         $eligible = User::query()->where('role', User::ROLE_NEWBIE)
             ->where('is_banned', false)->where('is_disabled', false)->where('promotion_blocked', false);
         if ($minimum > 0) {

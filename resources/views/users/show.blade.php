@@ -27,4 +27,7 @@
             @endif
         @endauth
     </section>
+    @if (auth()->user()?->isAdmin())
+        @include('admin.users.access', ['target' => $profileUser])
+    @endif
 @endsection

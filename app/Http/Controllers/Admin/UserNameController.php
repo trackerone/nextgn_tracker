@@ -31,7 +31,7 @@ final class UserNameController extends Controller
             'target' => $target,
             'identifier' => $identifier,
             'canRename' => $target instanceof User
-                && ! $request->user()?->is($target)
+                && \App\Services\PermissionService::outranks($request->user(), $target)
                 && (\App\Services\PermissionService::allow($request->user(), 'users.rename_admin') || ! $target->isAdmin()),
         ]);
     }
@@ -40,7 +40,7 @@ final class UserNameController extends Controller
     {
         $actor = $request->user();
         abort_unless($actor instanceof User && \App\Services\PermissionService::allow($actor, 'users.manage'), 403);
-        abort_if($actor->is($user), 403, 'You cannot rename your own account.');
+        abort_unless(\App\Services\PermissionService::outranks($actor, $user), 403);
         abort_if(! \App\Services\PermissionService::allow($actor, 'users.rename_admin') && $user->isAdmin(), 403, 'Only Sysop can rename an administrator.');
 
         $data = $request->validate([
