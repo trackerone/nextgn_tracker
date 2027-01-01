@@ -302,6 +302,7 @@ class ApiKeyHmacMiddlewareTest extends TestCase
     public function test_nonce_covers_inclusive_future_timestamp_window(): void
     {
         $this->freezeTime();
+        config(['security.api.allowed_time_skew_seconds' => 300]);
         $key = ApiKey::generateKey();
         ApiKey::factory()->withPlainKey($key)->for(User::factory())->create();
         $headers = $this->signedHeaders($key, (string) now()->addSeconds(300)->timestamp);

@@ -102,3 +102,26 @@ it('allows only replies to staff contact for newbies and respects explicit denia
     $this->postJson(route('pm.messages.store', $chat), $body)->assertForbidden();
     $this->actingAs($staff)->postJson('/pm', $input)->assertForbidden();
 });
+
+it('does not open earlier unrelated conversations to a demoted newbie', function (): void {
+    $member = User::factory()->create();
+    $peer = User::factory()->create();
+    $staff = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($peer)->postJson('/pm', ['recipient_id' => $member->id, 'body_md' => 'Earlier message'])->assertCreated();
+    $old = Conversation::sole();
+    $member->forceFill(['role' => 'newbie'])->save();
+    $this->actingAs($staff)->postJson('/pm', ['recipient_id' => $member->id, 'body_md' => 'Staff only'])->assertCreated();
+    $this->actingAs($member)->getJson('/pm')->assertOk()->assertJsonCount(1)->assertDontSee('Earlier message');
+    $this->getJson(route('pm.show', $old))->assertForbidden();
+    $this->postJson(route('pm.messages.store', $old), ['body_md' => 'No access'])->assertForbidden();
+    $staff->forceFill(['role' => 'user'])->save();
+    $this->getJson('/pm')->assertForbidden();
+});
+
+it('does not let a member initiate a conversation with a newbie', function (): void {
+    $new = User::factory()->create(['role' => 'newbie']);
+    $this->actingAs(User::factory()->create())->post('/pm', [
+        'recipient_slug' => $new->public_slug, 'body_md' => 'Not staff',
+    ])->assertForbidden();
+    $this->assertDatabaseCount('conversations', 0);
+});
