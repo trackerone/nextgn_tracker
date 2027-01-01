@@ -76,7 +76,16 @@ final class UnifiedNotificationInboxTest extends TestCase
             'body_html' => '<p>Unread PM message</p>',
         ]);
         $recipient->notify(new NewPrivateMessageNotification($message));
-        $other->notify(new NewPrivateMessageNotification($message));
+        $otherConversation = Conversation::factory()->create([
+            'user_a_id' => $sender->id,
+            'user_b_id' => $other->id,
+        ]);
+        $otherMessage = $otherConversation->messages()->create([
+            'sender_id' => $sender->id,
+            'body_md' => 'Separate unread message',
+            'body_html' => '<p>Separate unread message</p>',
+        ]);
+        $other->notify(new NewPrivateMessageNotification($otherMessage));
 
         $mine = TorrentWatchNotification::factory()->create(['user_id' => $recipient->id]);
         $theirs = TorrentWatchNotification::factory()->create(['user_id' => $other->id]);
@@ -136,9 +145,20 @@ final class UnifiedNotificationInboxTest extends TestCase
             'body_md' => 'No conversation access',
             'body_html' => '<p>No conversation access</p>',
         ]);
-        // A legacy or stale alert referencing a conversation this user does
-        // not belong to must never produce a privileged navigation link.
         $recipient->notify(new NewPrivateMessageNotification($message));
+        self::assertSame(0, $recipient->notifications()->count());
+
+        // Simulate an existing stale row without allowing new delivery to outsiders.
+        DB::table('notifications')->insert([
+            'id' => (string) Str::uuid(),
+            'type' => NewPrivateMessageNotification::class,
+            'notifiable_type' => $recipient->getMorphClass(),
+            'notifiable_id' => $recipient->id,
+            'data' => json_encode((new NewPrivateMessageNotification($message))->toDatabase($recipient), JSON_THROW_ON_ERROR),
+            'read_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $this->actingAs($recipient)
             ->get(route('account.notifications.index'))
