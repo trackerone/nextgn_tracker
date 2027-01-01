@@ -6,9 +6,11 @@ use App\Models\Torrent;
 use App\Models\User;
 use App\Models\UserStat;
 use App\Services\BencodeService;
+use App\Services\Settings\TrackerRuntimeSettings;
 use App\Tracker\Announce\AnnouncePipeline;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
@@ -36,6 +38,13 @@ verifyBenchmark(
     && ! DB::table('users')->exists() && ! DB::table('torrents')->exists(),
     'Requires a fresh disposable local benchmark database.'
 );
+
+$settings = app(TrackerRuntimeSettings::class);
+$interval = $settings->announceInterval();
+verifyBenchmark($interval >= max(1, (int) config('tracker.announce_min_interval_seconds'))
+    && $interval < $settings->ghostTimeout() * 60, 'Interval must keep peers active and eligible');
+$clock = now()->startOfSecond();
+Carbon::setTestNow($clock->copy());
 
 // Use the factory defaults once and write the synthetic rows in bounded batches.
 $first = 1000001;
@@ -77,7 +86,7 @@ for ($offset = 0; $offset < 1000000; $offset += 10000) {
 verifyBenchmark(DB::table('peers')->count() === 1000000, 'Fixture count mismatch');
 echo "FIXTURE users=25000 torrents=100000 peers=1000000\n";
 
-function announceWave(int $workers, int $rounds, int $offset, bool $collision = false): void
+function announceWave(int $workers, int $rounds, int $offset, int $run, bool $collision = false): array
 {
     $dir = sys_get_temp_dir().'/nextgn-'.bin2hex(random_bytes(8));
     mkdir($dir, 0700);
@@ -111,9 +120,10 @@ function announceWave(int $workers, int $rounds, int $offset, bool $collision = 
                 $peer = $collision ? '-qB5320-zzzzzzzzzzzz' : sprintf('-qB5320-%012d', $n);
                 $request = Request::create('/announce', 'GET', [
                     'info_hash' => sprintf('%040X', $tid), 'peer_id' => bin2hex($peer), 'port' => 6881,
-                    'uploaded' => $collision ? $round * 1024 : 1024,
+                    'uploaded' => $collision ? $round * 1024 : ($run + 1) * 1024,
                     'downloaded' => 0, 'left' => $collision || $n % 3 !== 0 ? 500000 : 0,
-                    'event' => 'started', 'numwant' => 50,
+                    'numwant' => 50,
+                    ...($collision ? ['event' => 'started'] : []),
                 ]);
                 $start = hrtime(true);
                 $result = $pipeline->handle($request, sprintf('%032x', $uid));
@@ -167,28 +177,63 @@ function announceWave(int $workers, int $rounds, int $offset, bool $collision = 
         $peak = max($peak, $active);
     }
     $seconds = (end($events)[0] - $events[0][0]) / 1000000000;
-    printf("WAVE offset=%d sessions=%d peak=%d calls=%d rps=%.2f p50_ms=%.2f p95_ms=%.2f p99_ms=%.2f\n",
-        $offset, $workers, $peak, $count, $count / $seconds, $samples[(int) ceil($count * 0.5) - 1],
-        $samples[(int) ceil($count * 0.95) - 1], $samples[(int) ceil($count * 0.99) - 1]);
     verifyBenchmark($peak > 1, 'No actual overlap');
+    $metrics = [
+        'rps' => $count / $seconds,
+        'p50_ms' => $samples[(int) ceil($count * 0.5) - 1],
+        'p95_ms' => $samples[(int) ceil($count * 0.95) - 1],
+        'p99_ms' => $samples[(int) ceil($count * 0.99) - 1],
+    ];
+    printf("WAVE offset=%d sessions=%d peak=%d calls=%d rps=%.2f p50_ms=%.2f p95_ms=%.2f p99_ms=%.2f\n",
+        $offset, $workers, $peak, $count, ...array_values($metrics));
+
+    return $metrics;
 }
 
-announceWave(10, 2, 0, true);
+echo "COLLISION excluded from timing summaries\n";
+announceWave(10, 2, 0, 0, true);
 verifyBenchmark(DB::table('peers')->where('peer_id', '-qB5320-zzzzzzzzzzzz')->count() === 1, 'Duplicate identity');
 verifyBenchmark((int) UserStat::query()->where('user_id', $first + 24999)->value('uploaded_bytes') === 1024, 'Duplicate credit');
 $calls = 0;
-foreach ([10, 50, 100, 250] as $index => $workers) {
-    foreach ([100000, 550000] as $base) {
-        announceWave($workers, 5, $base + $index * 5000);
-        $calls += $workers * 5;
+$results = [];
+$runs = 5;
+for ($run = 0; $run <= $runs; $run++) {
+    // Keep background peers alive between simulated ticks. The previous tick was checked before this refresh.
+    if ($run > 0) {
+        DB::table('peers')->where('last_announce_at', '<', $clock)->update(['last_announce_at' => $clock]);
     }
+    $clock->addSeconds($interval);
+    Carbon::setTestNow($clock->copy());
+    printf("%s run=%d simulated_interval_s=%d\n", $run === 0 ? 'WARMUP' : 'MEASURE', $run, $interval);
+    $before = $calls;
+    foreach ([10, 50, 100, 250] as $index => $workers) {
+        foreach (['popular' => 100000, 'distributed' => 550000] as $case => $base) {
+            $metrics = announceWave($workers, 5, $base + $index * 5000, $run);
+            $calls += $workers * 5;
+            if ($run > 0) {
+                $results["case=$case sessions=$workers"][] = $metrics;
+            }
+        }
+    }
+    verifyBenchmark(DB::table('peers')->where('last_announce_at', $clock)->count() === $calls - $before, 'Missing peer updates');
+    verifyBenchmark((int) UserStat::query()->sum('uploaded_bytes') === ($calls + 1) * 1024, 'Upload credit mismatch');
 }
 verifyBenchmark(DB::table('peers')->count() === 1000001, 'Unexpected peer count');
-verifyBenchmark((int) UserStat::query()->sum('uploaded_bytes') === ($calls + 1) * 1024, 'Upload credit mismatch');
 verifyBenchmark((int) UserStat::query()->sum('downloaded_bytes') === 0, 'Download credit mismatch');
 $wrong = DB::selectOne('SELECT COUNT(*) AS mismatches FROM torrents t
     LEFT JOIN (SELECT torrent_id, SUM(is_seeder) AS seeds, COUNT(*) - SUM(is_seeder) AS leeches
     FROM peers GROUP BY torrent_id) p ON p.torrent_id = t.id
     WHERE t.swarm_cutoff IS NOT NULL AND (t.seeders <> p.seeds OR t.leechers <> p.leeches)');
 verifyBenchmark((int) $wrong->mismatches === 0, 'Swarm count mismatch');
+foreach ($results as $scenario => $waves) {
+    verifyBenchmark(count($waves) === $runs, 'Incomplete repetitions');
+    foreach (array_keys($waves[0]) as $metric) {
+        $values = array_column($waves, $metric);
+        sort($values);
+        $median = $values[intdiv($runs, 2)];
+        $range = max($values) - min($values);
+        printf("SUMMARY %s metric=%s runs=%d min=%.2f median=%.2f max=%.2f range=%.2f range_over_median_pct=%.2f\n",
+            $scenario, $metric, $runs, min($values), $median, max($values), $range, 100 * $range / $median);
+    }
+}
 echo "VERIFIED identities, credits and refreshed swarm counts\n";
