@@ -179,7 +179,7 @@ final class PermissionsController extends Controller
         DB::transaction(function () use ($target, $permission, $state, $audit, $request, $reason): void {
             $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
             $target = User::query()->lockForUpdate()->findOrFail($target->id);
-            abort_unless(PermissionService::canOverride($actor, $target, $permission), 403);
+            abort_unless(in_array($permission, PermissionService::editableFeatures($actor, $target), true), 403);
             $before = UserPermissionOverride::query()
                 ->where('user_id', $target->id)->where('permission', $permission)->first()?->allowed;
 

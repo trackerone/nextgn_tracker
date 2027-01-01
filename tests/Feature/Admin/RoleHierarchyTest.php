@@ -100,3 +100,27 @@ it('denies a delegated role key alone and allows lower rank sanctions with users
     ])->assertRedirect();
     expect($member->refresh()->isDisabled())->toBeTrue();
 });
+
+it('matches effective admin access including dependent permissions and refreshes after revocation', function (): void {
+    $actor = User::factory()->create(['role' => 'admin']);
+    $member = User::factory()->create();
+    foreach (['torrent.browse', 'moderation.view', 'users.manage'] as $key) {
+        UserPermissionOverride::create(['user_id' => $actor->id, 'permission' => $key, 'allowed' => false]);
+        $features = PermissionService::editableFeatures($actor, $member);
+        expect(in_array($key, $features, true))->toBeFalse()
+            ->and(in_array('rss.access', $features, true))->toBeFalse();
+    }
+    expect($features)->toBe([]);
+    $this->actingAs($actor)->post(route('admin.users.permission.update', $member), [
+        'feature' => 'forum', 'state' => 'allow', 'audit_reason' => 'Review',
+    ])->assertForbidden();
+});
+
+it('keeps admin peers protected even with a rename override', function (): void {
+    $actor = User::factory()->create(['role' => 'admin']);
+    UserPermissionOverride::create(['user_id' => $actor->id, 'permission' => 'users.rename_admin', 'allowed' => true]);
+    $peer = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($actor)->patch(route('admin.users.name.update', $peer), [
+        'name' => 'New name', 'audit_reason' => 'Review',
+    ])->assertForbidden();
+});

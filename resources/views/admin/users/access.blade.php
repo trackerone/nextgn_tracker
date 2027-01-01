@@ -1,7 +1,7 @@
 @php
     $actor = auth()->user();
-    $roles = array_filter(\App\Models\User::ROLES, fn ($role) => \App\Services\PermissionService::canAssign($actor, $target, $role));
-    $features = array_filter(\App\Services\PermissionService::MANAGED_FEATURES, fn ($key) => \App\Services\PermissionService::canOverride($actor, $target, $key));
+    $roles = \App\Services\PermissionService::assignableRoles($actor, $target);
+    $features = \App\Services\PermissionService::editableFeatures($actor, $target);
 @endphp
 @if ($roles || $features)
     <section class="mt-6 space-y-5 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100">

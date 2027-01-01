@@ -80,3 +80,14 @@ it('enforces operator authentication and rank on the console', function (string 
         ->assertFailed();
     expect($target->refresh()->role)->toBe('user');
 })->with([['admin', 'password'], ['sysop', 'wrong']]);
+
+it('requires configured two-factor protection for console role changes', function (): void {
+    config(['security.admin_two_factor.required' => true]);
+    $actor = User::factory()->create(['role' => 'sysop']);
+    $target = User::factory()->create();
+    artisan('user:promote', ['email' => $target->email, 'roleSlug' => 'admin', '--reason' => 'Review'])
+        ->expectsQuestion('Operator email', $actor->email)
+        ->expectsQuestion('Password', 'password')
+        ->assertFailed();
+    expect($target->refresh()->role)->toBe('user');
+});

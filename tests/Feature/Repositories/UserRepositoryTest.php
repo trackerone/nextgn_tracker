@@ -47,6 +47,14 @@ class UserRepositoryTest extends TestCase
         $this->assertSame(User::ROLE_USER, $user->fresh()->role);
     }
 
+    public function test_repository_cannot_bypass_role_hierarchy(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $target = User::factory()->create();
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        $this->app->make(UserRepositoryInterface::class)->promoteToRole($target, 'admin', 'Review');
+    }
+
     public function test_all_staff_returns_only_staff_sorted_by_name(): void
     {
         $repository = $this->app->make(UserRepositoryInterface::class);
