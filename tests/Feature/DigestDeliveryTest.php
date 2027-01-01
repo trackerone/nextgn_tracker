@@ -55,6 +55,7 @@ final class DigestDeliveryTest extends TestCase
         $digest = new PrivateMessageDigestNotification(collect([$message]), 'daily');
         $notice = new \App\Notifications\NewPrivateMessageNotification($message);
         $this->assertTrue($digest->shouldSend($recipient, 'mail'));
+        $this->assertTrue($notice->shouldSend($recipient, 'database'));
         $this->denyMessages($recipient);
         $this->assertFalse($digest->shouldSend($recipient, 'mail'));
         $this->assertFalse($notice->shouldSend($recipient, 'database'));

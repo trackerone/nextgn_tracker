@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -26,7 +27,15 @@ class PrivateMessageDigestNotification extends Notification implements ShouldQue
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        return $notifiable instanceof User && ! $notifiable->isBanned() && ! $notifiable->isDisabled();
+        if (! $notifiable instanceof User || $notifiable->isBanned() || $notifiable->isDisabled()) {
+            return false;
+        }
+
+        // A queued digest must not expose even one conversation revoked since dispatch.
+        $ids = $this->messages->pluck('conversation_id')->unique();
+
+        return $ids->isNotEmpty() && Conversation::query()->visibleTo($notifiable)
+            ->whereIn('id', $ids)->count() === $ids->count();
     }
 
     public function via(object $notifiable): array

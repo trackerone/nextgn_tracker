@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -17,6 +18,12 @@ class NewPrivateMessageNotification extends Notification implements ShouldQueue
     public function __construct(
         private readonly Message $message,
     ) {}
+
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return $notifiable instanceof User && Conversation::query()->visibleTo($notifiable)
+            ->whereKey($this->message->conversation_id)->exists();
+    }
 
     public function via(object $notifiable): array
     {
