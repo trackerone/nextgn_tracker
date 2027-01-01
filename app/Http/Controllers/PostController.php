@@ -84,7 +84,7 @@ class PostController extends Controller
             return $this->topicRedirect($post, 'Post updated.');
         }
 
-        return response()->json($post->fresh(['author']));
+        return response()->json($post->fresh(['author:id,name,public_slug']));
     }
 
     public function destroy(Request $request, Post $post): Response
@@ -110,7 +110,7 @@ class PostController extends Controller
             return $this->topicRedirect($post, 'Post restored.');
         }
 
-        return response()->json($post->fresh(['author']));
+        return response()->json($post->fresh(['author:id,name,public_slug']));
     }
 
     private function topicRedirect(Post $post, string $message): RedirectResponse

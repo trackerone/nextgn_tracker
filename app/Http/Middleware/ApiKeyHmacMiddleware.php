@@ -82,7 +82,9 @@ final class ApiKeyHmacMiddleware
             return $this->unauthorized();
         }
 
-        if ($this->markNonceAsUsed($apiKey, $nonce, $this->allowedSkewSeconds()) === false) {
+        // Both endpoints are valid, including the final whole second.
+        $nonceLifetime = 2 * $this->allowedSkewSeconds() + 1;
+        if ($this->markNonceAsUsed($apiKey, $nonce, $nonceLifetime) === false) {
             $this->logSecurityEvent('api_hmac_replay_attempt', 'API HMAC nonce replay detected.', [
                 'api_key_id' => $apiKey->getKey(),
             ]);

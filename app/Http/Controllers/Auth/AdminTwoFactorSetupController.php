@@ -21,7 +21,7 @@ final class AdminTwoFactorSetupController extends Controller
 {
     public function show(Request $request, EnableTwoFactorAuthentication $enable): View|RedirectResponse
     {
-        if (! config('security.admin_two_factor.required', true)) {
+        if (! $request->user()?->enforceAdminTwoFactor()) {
             return redirect()->route('home');
         }
 

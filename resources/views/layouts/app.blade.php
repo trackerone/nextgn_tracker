@@ -52,7 +52,7 @@
                                     <a href="{{ route('my.uploads') }}" class="{{ $navLink }} {{ request()->routeIs('my.uploads') ? $activeNavLink : $inactiveNavLink }}">My Uploads</a>
                                 @endif
                                 <a href="{{ route('alpha.feedback.create') }}" class="{{ $navLink }} {{ request()->routeIs('alpha.feedback.*') ? $activeNavLink : $inactiveNavLink }}">Alpha feedback</a>
-                                @if (\App\Services\PermissionService::allow(auth()->user(), 'messages.access'))
+                                @if (\App\Models\Conversation::canOpenInbox(auth()->user()))
                                     <a href="{{ route('pm.index') }}" class="{{ $navLink }} {{ request()->routeIs('pm.*') ? $activeNavLink : $inactiveNavLink }}">Messages</a>
                                 @endif
                                 @if (\App\Services\Moderation\TorrentModerationDelegation::canView(auth()->user()))

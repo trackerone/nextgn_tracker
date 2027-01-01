@@ -27,7 +27,7 @@ return [
     'invites.own,invites.revoke_any' => ['account.invites.revoke'],
     'invites.create' => ['account.invites.store'],
     'invites.manage' => ['admin.invites.index', 'admin.invites.store'],
-    'moderation.view' => ['api.moderation.uploads.index', 'demo.mod', 'moderation.uploads', 'staff.torrents.moderation.index'],
+    'moderation.view' => ['api.moderation.uploads.index', 'moderation.uploads', 'staff.torrents.moderation.index'],
     'moderation.approve' => ['api.moderation.uploads.approve', 'staff.torrents.approve'],
     'moderation.reject' => ['api.moderation.uploads.reject', 'staff.torrents.reject'],
     'torrent.edit' => ['staff.torrents.metadata.update', 'staff.torrents.metadata.edit'],

@@ -87,6 +87,10 @@ Common failures:
 - `No application encryption key has been specified`: rerun `php artisan key:generate`.
 - Migration errors: verify DB credentials and DB service availability.
 
+On a fresh installation, run `php artisan app:create-sysop` once from a trusted interactive terminal after migrations and before opening registration. Enter the name and email, then enter and confirm the password at the hidden prompts. Never put the password in arguments, environment variables or deployment logs. The command creates a verified account and audit record and refuses to run if a sysop already exists.
+
+Sign in over HTTPS, save the recovery codes securely and confirm the authenticator code before opening the dashboard. Sign out and confirm that the next login requires a second factor. Do not run this interactive step in automated upgrades or use it for password recovery.
+
 ## 6) Start local services
 
 These commands are for local development. Production Docker deployments use FrankenPHP/Caddy as the web runtime and do not rely on PHP's built-in development server. FrankenPHP worker mode is not enabled yet.

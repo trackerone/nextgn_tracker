@@ -26,7 +26,7 @@ class EloquentPostRepository implements PostRepositoryInterface
                 'updated_at',
             ])
             ->withTrashed()
-            ->with(['author:id,name,role,public_slug'])
+            ->with(['author:id,name,public_slug'])
             ->where('topic_id', $topic->getKey())
             ->orderBy('created_at')->orderBy('id')
             ->paginate($perPage);
@@ -38,7 +38,7 @@ class EloquentPostRepository implements PostRepositoryInterface
         $post = $topic->posts()->create($attributes);
 
         /** @var Post $fresh */
-        $fresh = $post->fresh(['author']);
+        $fresh = $post->fresh(['author:id,name,public_slug']);
 
         return $fresh;
     }

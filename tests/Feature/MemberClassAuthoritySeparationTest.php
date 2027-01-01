@@ -95,7 +95,7 @@ final class MemberClassAuthoritySeparationTest extends TestCase
         self::assertFalse(PermissionService::allow($member, 'torrent.edit'));
         self::assertFalse(User::query()->staff()->whereKey($member->id)->exists());
 
-        $this->actingAs($member)->get('/mod')->assertForbidden();
+        $this->actingAs($member)->get(route('staff.torrents.moderation.index'))->assertForbidden();
         $this->get('/admin')->assertForbidden();
         $this->get(route('sysop.permissions.index'))->assertForbidden();
 
@@ -132,7 +132,7 @@ final class MemberClassAuthoritySeparationTest extends TestCase
         self::assertFalse($member->isStaff());
         self::assertFalse(User::query()->staff()->whereKey($member->id)->exists());
 
-        $this->actingAs($member)->get('/mod')->assertForbidden();
+        $this->actingAs($member)->get(route('staff.torrents.moderation.index'))->assertForbidden();
         $this->get('/admin')->assertForbidden();
     }
 
@@ -153,7 +153,7 @@ final class MemberClassAuthoritySeparationTest extends TestCase
         self::assertSame('User', $member->userClass());
         self::assertFalse(User::query()->staff()->whereKey($member->id)->exists());
 
-        $this->actingAs($member)->get('/mod')->assertForbidden();
+        $this->actingAs($member)->get(route('staff.torrents.moderation.index'))->assertForbidden();
         $this->get('/admin')->assertForbidden();
     }
 

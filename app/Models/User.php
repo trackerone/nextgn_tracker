@@ -74,6 +74,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'installation_sysop',
         'promotion_blocked',
         'session_generation',
         'passkey',
@@ -288,6 +289,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN || $this->isSysop();
+    }
+
+    public function enforceAdminTwoFactor(): bool
+    {
+        return (bool) $this->getAttribute('installation_sysop') || config('security.admin_two_factor.required', true);
     }
 
     public function isSysop(): bool

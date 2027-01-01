@@ -89,7 +89,8 @@ final class CommunityBrowserPagesTest extends TestCase
         $this->post(route('topics.pin', $topic->id))->assertRedirect($url);
         $this->actingAs($owner)->get($url)->assertOk()->assertSee('Replies are disabled.')->assertDontSee('Post reply');
         $this->post(route('topics.posts.store', $topic->id), ['body_md' => 'Blocked reply'])->assertSessionHasErrors('body_md');
-        $this->delete(route('posts.destroy', $post->id))->assertRedirect();
+        $this->delete(route('posts.destroy', $post->id))->assertForbidden();
+        $this->actingAs($moderator)->delete(route('posts.destroy', $post->id))->assertRedirect();
         $this->get($url)->assertOk()->assertSee('Post removed.')->assertDontSee('Removed confidential text');
         $this->actingAs($moderator)->post(route('posts.restore', $post->id))->assertRedirect();
         $this->get($url)->assertOk()->assertSee('Removed confidential text');

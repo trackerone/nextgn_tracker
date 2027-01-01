@@ -302,7 +302,14 @@ final class PermissionService
         }
         $snapshot = $overrides + self::permissionsForRole(self::roleForUser($actor));
 
-        return array_filter(self::MANAGED_FEATURES, static fn (string $permission): bool => ! in_array($permission, ['users.assign_role', 'users.access', 'users.manage'], true)
+        // Missing provenance is protected, including denials predating this migration.
+        $protected = DB::table('user_permission_overrides')->where('user_id', $target->id)
+            ->where('allowed', false)
+            ->where(static fn ($query) => $query->where('sysop_protected', true)->orWhereNull('set_by_user_id'))
+            ->pluck('permission')->all();
+
+        return array_filter(self::MANAGED_FEATURES, static fn (string $permission): bool => ! in_array($permission, $protected, true)
+            && ! in_array($permission, ['users.assign_role', 'users.access', 'users.manage'], true)
             && ! str_starts_with($permission, 'admin.') && ! str_starts_with($permission, 'system.')
             && self::check($actor, $permission, $snapshot));
     }

@@ -18,7 +18,7 @@ it('enforces role gates and middleware expectations', function (string $slug, in
     actingAs($user->refresh());
 
     get('/admin')->assertStatus($expectedAdmin);
-    get('/mod')->assertStatus($expectedMod);
+    get(route('staff.torrents.moderation.index'))->assertStatus($expectedMod);
 })->with([
     ['newbie',     403, 403],
     ['uploader',  403, 403],

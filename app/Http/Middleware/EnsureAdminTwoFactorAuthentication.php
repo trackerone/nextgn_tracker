@@ -16,13 +16,9 @@ final class EnsureAdminTwoFactorAuthentication
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! config('security.admin_two_factor.required', true)) {
-            return $next($request);
-        }
-
         $user = $request->user();
 
-        if (! $user instanceof User || ! \App\Services\PermissionService::requiresAdminTwoFactor($user)) {
+        if (! $user instanceof User || ! $user->enforceAdminTwoFactor() || ! \App\Services\PermissionService::requiresAdminTwoFactor($user)) {
             return $next($request);
         }
 
