@@ -24,8 +24,9 @@ class TopicPolicy
 
     public function update(User $user, Topic $topic): bool
     {
-        return ($user->getKey() === $topic->user_id && PermissionService::allow($user, 'forum.post'))
-            || PermissionService::allow($user, 'forum.moderate');
+        return PermissionService::allow($user, 'forum.moderate')
+            || (! $topic->is_locked && $user->getKey() === $topic->user_id
+                && PermissionService::allow($user, 'forum.post'));
     }
 
     public function delete(User $user, Topic $topic): bool

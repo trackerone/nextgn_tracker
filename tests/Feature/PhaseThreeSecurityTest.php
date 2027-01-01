@@ -158,3 +158,53 @@ it('keeps new thread and list authors public only', function (): void {
         expect(array_keys($list->json($path)))->toEqualCanonicalizing(['id', 'name', 'public_slug']);
     }
 });
+
+it('requires forum.moderate to rename a locked topic even for its author', function (): void {
+    $owner = User::factory()->create();
+    $topic = Topic::factory()->create(['user_id' => $owner->id, 'is_locked' => true, 'title' => 'Original title']);
+    $url = route('topics.update', $topic->id);
+    $show = route('topics.show', $topic->slug);
+    $change = ['title' => 'Updated title'];
+
+    $this->actingAs($owner)->patchJson($url, $change)->assertForbidden();
+    $this->patch($url, $change)->assertForbidden();
+    expect($topic->refresh()->title)->toBe('Original title');
+    $this->get($show)->assertOk()->assertDontSee('Rename topic');
+
+    UserPermissionOverride::create(['user_id' => $owner->id, 'permission' => 'forum.moderate', 'allowed' => true]);
+    $this->get($show)->assertOk()->assertSee('Rename topic');
+    $this->patchJson($url, $change)->assertOk();
+    expect($topic->refresh()->title)->toBe('Updated title')->and($topic->is_locked)->toBeTrue();
+});
+
+it('keeps newbie messages reply-only with an explicit Allow', function (): void {
+    $newbie = User::factory()->create(['role' => 'newbie']);
+    $staff = User::factory()->create(['role' => 'moderator']);
+    $other = User::factory()->create(['role' => 'admin']);
+    $override = UserPermissionOverride::create(['user_id' => $newbie->id, 'permission' => 'messages.access', 'allowed' => true]);
+    $body = ['body_md' => 'Private message'];
+    $this->actingAs($newbie)->get('/pm/create')->assertForbidden();
+    $this->postJson('/pm', ['recipient_id' => $staff->id] + $body)->assertForbidden();
+    $this->assertDatabaseCount('conversations', 0);
+
+    $this->actingAs($staff)->postJson('/pm', ['recipient_id' => $newbie->id] + $body)->assertCreated();
+    $url = route('pm.messages.store', Conversation::sole());
+    $this->actingAs($newbie)->postJson($url, $body)->assertCreated();
+    $this->post('/pm', ['recipient_slug' => $other->public_slug] + $body)->assertForbidden();
+    $this->assertDatabaseCount('conversations', 1);
+    $override->update(['allowed' => false]);
+    $this->postJson($url, $body)->assertForbidden();
+    $this->assertDatabaseCount('messages', 2);
+});
+
+it('explains the newbie message restriction to sysop', function (): void {
+    $newbie = User::factory()->create(['role' => 'newbie']);
+    $this->actingAs(User::factory()->create(['role' => 'sysop']))
+        ->get(route('sysop.permissions.index'))->assertOk()
+        ->assertSee('Reply only, even when enabled.')
+        ->assertSee('Allow does not let newbies start conversations')
+        ->assertSee('Deny also blocks staff messages and replies');
+    $this->get(route('admin.users.index', ['user' => $newbie->id]))->assertOk()
+        ->assertSee('Allow does not let newbies start conversations')
+        ->assertSee('Deny also blocks staff messages and replies');
+});

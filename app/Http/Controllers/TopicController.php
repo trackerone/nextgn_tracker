@@ -128,9 +128,13 @@ class TopicController extends Controller
             'title' => ['required', 'string', 'min:3', 'max:140'],
         ]);
 
-        $updated = $this->topics->update($topic, [
-            'title' => $validated['title'],
-        ]);
+        $updated = DB::transaction(function () use ($topic, $validated): Topic {
+            // A moderator may have locked the topic since route binding.
+            $current = Topic::query()->lockForUpdate()->findOrFail($topic->getKey());
+            $this->authorize('update', $current);
+
+            return $this->topics->update($current, ['title' => $validated['title']]);
+        });
 
         if (! $request->expectsJson()) {
             return redirect()->route('topics.show', ['topic' => $updated->slug])->with('status', 'Topic updated.');

@@ -51,6 +51,9 @@
                                         <label class="flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm text-slate-100">
                                             <span class="min-w-0 break-words">{{ $labels[$feature] }}{{ in_array($feature, ['comment_post', 'comment_delete'], true) ? ' (not yet active)' : '' }}
                                                 <code class="block break-all text-xs text-slate-400">{{ $permission }}</code>
+                                                @if ($role === 'newbie' && $permission === 'messages.access')
+                                                    <span class="mt-1 block text-xs text-amber-200">Reply only, even when enabled. Newbies can reply only to the staff member who contacted them, in that conversation.</span>
+                                                @endif
                                             </span>
                                             <input type="hidden" name="permissions[{{ $feature }}]" value="0">
                                             <input type="checkbox" name="permissions[{{ $feature }}]" value="1" @checked($matrix[$role][$permission]) class="h-5 w-5 shrink-0 accent-emerald-500">
@@ -129,6 +132,7 @@
         <div>
             <h2 class="text-lg font-semibold">Individual exceptions</h2>
             <p class="mt-1 text-sm text-slate-400">Enter the account ID or email. Allow or deny a specific feature without changing the member's class. Inherit removes the exception.</p>
+            <p class="mt-2 text-sm text-amber-200"><code>messages.access</code> · Allow does not let newbies start conversations. They can reply only to the staff member who contacted them, in that conversation. Deny also blocks staff messages and replies.</p>
         </div>
         <form method="POST" action="{{ route('sysop.permissions.users.update') }}" class="grid gap-4 lg:grid-cols-2">
             @csrf
