@@ -138,6 +138,9 @@ it('shows all choices only to sysop and validates rank order and audit reasons',
     $this->postJson('/forums', ['name' => 'Bad order'] + $limits)->assertUnprocessable();
     $this->patchJson($url.'/access', ['min_read_role' => 'Elite'] + $limits)->assertUnprocessable();
     $this->patchJson($url.'/access', ['min_read_role' => null, 'audit_reason' => ' '] + $limits)->assertUnprocessable();
+    $this->from('/topics')->post('/forums', ['access_form' => 'create', 'name' => 'Keep limits', 'min_read_role' => 'uploader', 'min_write_role' => 'admin'])
+        ->assertSessionHasErrors('audit_reason');
+    $this->get('/topics')->assertSee('value="uploader" selected', false)->assertSee('value="admin" selected', false);
     $this->postJson('/forums', ['name' => 'No reason', 'min_write_role' => 'user'])->assertUnprocessable();
     $this->post('/forums', ['name' => 'Private', 'min_read_role' => 'admin', 'min_write_role' => 'sysop'] + $limits)->assertRedirect();
     expect(AuditLog::where('action', 'forum.access_changed')->sole()->metadata['audit_reason'])->toBe('Review');
@@ -158,6 +161,40 @@ it('applies access denials and role changes on the next request', function (): v
 it('stops before schema changes when Staff already exists', function (): void {
     $migration = require database_path('migrations/2027_01_01_000004_add_forum_access.php');
     $staff = Forum::where('name', 'Staff')->sole();
+    $staff->forceFill(['min_read_role' => null, 'min_write_role' => null])->save();
     expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'Staff');
-    expect($staff->refresh()->min_read_role)->toBe('moderator');
+    expect($staff->refresh()->min_read_role)->toBeNull()->and($staff->min_write_role)->toBeNull();
+});
+
+it('hides General shortcuts and legacy topics with no forum when General is restricted', function (): void {
+    $general = Forum::where('name', 'General')->sole();
+    $legacy = Topic::factory()->create(['forum_id' => null, 'title' => 'Legacy confidential']);
+    $this->actingAs(User::factory()->create(['role' => 'sysop']))->patch('/forums/'.$general->id.'/access', [
+        'min_read_role' => 'admin', 'min_write_role' => 'admin', 'audit_reason' => 'Review',
+    ])->assertRedirect();
+    $this->actingAs(User::factory()->create())->getJson('/topics')->assertOk()->assertJsonPath('meta.total', 0);
+    $this->get('/topics/'.$legacy->slug)->assertNotFound();
+    $this->get('/forum/new-topic')->assertNotFound();
+    $this->postJson('/topics', ['title' => 'Attempt', 'body_md' => 'Unexpected'])->assertNotFound();
+});
+
+it('enforces explicit forum permissions even when rank is sufficient', function (): void {
+    $forum = Forum::where('name', 'Staff')->sole();
+    $actor = User::factory()->create(['role' => 'moderator']);
+    UserPermissionOverride::create(['user_id' => $actor->id, 'permission' => 'forum.post', 'allowed' => false]);
+    $url = '/forums/'.$forum->id;
+    $this->actingAs($actor)->get($url)->assertOk()->assertDontSee('Start a topic');
+    $this->postJson($url.'/topics', ['title' => 'No access', 'body_md' => 'No access'])->assertForbidden();
+    $newbie = User::factory()->create(['role' => 'newbie']);
+    UserPermissionOverride::create(['user_id' => $newbie->id, 'permission' => 'forum.access', 'allowed' => true]);
+    $this->actingAs($newbie)->get('/topics')->assertOk()->assertDontSee('href="'.$url.'"', false);
+    $this->get($url)->assertNotFound();
+});
+
+it('allows delegated creation only without limits', function (): void {
+    $creator = User::factory()->create(['role' => 'moderator']);
+    UserPermissionOverride::create(['user_id' => $creator->id, 'permission' => 'forum.create', 'allowed' => true]);
+    $this->actingAs($creator)->post('/forums', ['name' => 'Community'])->assertRedirect();
+    $this->assertDatabaseHas('forums', ['name' => 'Community', 'min_read_role' => null, 'min_write_role' => null]);
+    $this->postJson('/forums', ['name' => 'Spoof', 'min_read_role' => 'sysop', 'min_write_role' => 'sysop'])->assertForbidden();
 });

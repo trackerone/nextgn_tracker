@@ -31,9 +31,13 @@ final class EnsureForumAccess
         }
         // The unscoped creation routes and legacy topics with NULL forum_id belong to General.
         abort_unless($forum instanceof Forum || $topic instanceof Topic || $request->routeIs('topics.create', 'topics.store'), 404);
-        $id = $forum instanceof Forum ? $forum->id : ($topic?->forum_id ?? null);
+        $id = $forum instanceof Forum ? $forum->id : ($topic->forum_id ?? null);
         $query = Forum::query()->readableBy($viewer);
-        $id === null ? $query->where('name', 'General') : $query->whereKey($id);
+        if ($id === null) {
+            $query->where('name', 'General');
+        } else {
+            $query->whereKey($id);
+        }
 
         if ($request->isMethodSafe()) {
             $current = $query->first();

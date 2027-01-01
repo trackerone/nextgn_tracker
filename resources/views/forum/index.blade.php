@@ -5,7 +5,7 @@
     <header class="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
         <div><h1 class="text-3xl font-bold">Community forum</h1><p class="mt-2 text-sm text-slate-400">Discuss releases, requests and community life.</p></div>
         @can('create', \App\Models\Forum::class)
-            <details class="w-full">
+            <details class="w-full" @if ($errors->any() && old('access_form') === 'create') open @endif>
                 <summary class="cursor-pointer font-semibold text-brand">Create forum</summary>
                 <form method="POST" action="{{ route('forums.store') }}" class="mt-3 flex flex-wrap items-end gap-3">
                     @csrf
@@ -20,14 +20,13 @@
                     <button class="rounded-xl bg-brand px-4 py-2 font-semibold text-slate-950" type="submit">Create forum</button>
                 </form>
             </details>
-
         @endcan
     </header>
     @if ($errors->any())
         <p role="alert" class="text-red-300">{{ $errors->first() }}</p>
     @endif
     @if ($forum && auth()->user()->isSysop())
-        <details class="rounded-2xl border border-slate-800 bg-slate-900 p-5" @if ($errors->any()) open @endif>
+        <details class="rounded-2xl border border-slate-800 bg-slate-900 p-5" @if ($errors->any() && old('access_form') === 'edit') open @endif>
             <summary class="cursor-pointer font-semibold text-brand">Edit access for {{ $forum->name }}</summary>
             <form method="POST" action="{{ route('forums.access.update', $forum) }}" class="mt-4 space-y-4">
                 @csrf
