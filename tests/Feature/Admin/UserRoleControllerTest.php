@@ -156,7 +156,7 @@ it('revokes inherited legacy staff powers when a member is downgraded to user', 
         ->and($demoted->isSysop())->toBeFalse()
         ->and(PermissionService::allow($demoted, 'torrent.edit'))->toBeFalse();
 
-    $this->actingAs($demoted)->get('/mod')->assertForbidden();
+    $this->actingAs($demoted)->get(route('staff.torrents.moderation.index'))->assertForbidden();
     $this->get('/admin')->assertForbidden();
 });
 

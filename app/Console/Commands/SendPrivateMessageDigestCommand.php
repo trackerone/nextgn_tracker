@@ -69,6 +69,12 @@ class SendPrivateMessageDigestCommand extends Command
                     if ($recipient === null) {
                         continue;
                     }
+                    $visible = Conversation::query()->visibleTo($recipient)
+                        ->whereIn('id', $items->pluck('conversation_id'))->pluck('id')->all();
+                    $items = $items->whereIn('conversation_id', $visible)->values();
+                    if ($items->isEmpty()) {
+                        continue;
+                    }
                     $recipient->notify(new PrivateMessageDigestNotification($items, $frequency));
                     Message::query()->whereKey($items->pluck('id')->all())->toBase()->update(['digest_queued_at' => $through]);
                     $sent++;

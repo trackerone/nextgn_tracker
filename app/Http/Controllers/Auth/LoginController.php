@@ -43,8 +43,8 @@ final class LoginController extends Controller
 
         $user = Auth::user();
 
-        if (config('security.admin_two_factor.required', true)
-            && $user instanceof User
+        if ($user instanceof User
+            && $user->enforceAdminTwoFactor()
             && \App\Services\PermissionService::requiresAdminTwoFactor($user)
         ) {
             if ($user->hasEnabledTwoFactorAuthentication()) {

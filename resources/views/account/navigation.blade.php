@@ -1,6 +1,6 @@
 @php
     $canUpload = \App\Services\PermissionService::allow(auth()->user(), 'torrent.upload');
-    $canMessage = \App\Services\PermissionService::allow(auth()->user(), 'messages.access');
+    $canMessage = \App\Models\Conversation::canOpenInbox(auth()->user());
     $canBrowse = \App\Services\PermissionService::allow(auth()->user(), 'torrent.browse');
     $canRss = \App\Services\PermissionService::allow(auth()->user(), 'rss.access');
     $canWatch = \App\Services\PermissionService::allow(auth()->user(), 'watch.access');

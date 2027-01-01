@@ -66,7 +66,7 @@ class TopicController extends Controller
     {
         $this->authorize('view', $topic);
 
-        $topic->load(['author:id,name,role,public_slug']);
+        $topic->load(['author:id,name,public_slug']);
         $topic->loadCount('posts');
         $posts = $this->posts->paginateForTopic($topic, perPage: 20);
 
@@ -111,7 +111,7 @@ class TopicController extends Controller
             return $topic;
         });
 
-        $topic->load(['author', 'posts.author']);
+        $topic->load(['author:id,name,public_slug', 'posts.author:id,name,public_slug']);
 
         if (! $request->expectsJson()) {
             return redirect()->route('topics.show', ['topic' => $topic->slug])->with('status', 'Topic created.');

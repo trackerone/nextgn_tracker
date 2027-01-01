@@ -167,10 +167,6 @@ Route::middleware(['auth', $adminThrottle])
     ->get('/admin', DashboardController::class)
     ->name('demo.admin');
 
-Route::middleware(['auth'])
-    ->get('/mod', static fn () => response()->json(['message' => 'Moderator area']))
-    ->name('demo.mod');
-
 /*
 |--------------------------------------------------------------------------
 | ADMIN

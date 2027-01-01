@@ -191,7 +191,11 @@ final class PermissionsController extends Controller
             } else {
                 UserPermissionOverride::query()->updateOrCreate(
                     ['user_id' => $target->getKey(), 'permission' => $permission],
-                    ['allowed' => $state === 'allow'],
+                    [
+                        'allowed' => $state === 'allow',
+                        'set_by_user_id' => $actor->id,
+                        'sysop_protected' => $state === 'deny' && $actor->isSysop(),
+                    ],
                 );
             }
 
@@ -243,6 +247,9 @@ final class PermissionsController extends Controller
         $state = (string) $validated['state'];
 
         DB::transaction(function () use ($target, $permission, $state, $audit, $request, $reason): void {
+            $operator = User::query()->lockForUpdate()->findOrFail($request->user()->id);
+            $target = User::query()->lockForUpdate()->findOrFail($target->id);
+            abort_unless($operator->isSysop() && ! $target->isStaff(), 403);
             $previous = UserPermissionOverride::query()
                 ->where('user_id', $target->getKey())
                 ->where('permission', $permission)
@@ -256,7 +263,7 @@ final class PermissionsController extends Controller
             } else {
                 UserPermissionOverride::query()->updateOrCreate(
                     ['user_id' => $target->getKey(), 'permission' => $permission],
-                    ['allowed' => true],
+                    ['allowed' => true, 'set_by_user_id' => $operator->id, 'sysop_protected' => false],
                 );
             }
 

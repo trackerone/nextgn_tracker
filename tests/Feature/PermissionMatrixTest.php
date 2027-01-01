@@ -58,12 +58,12 @@ it('requires a permission guard on every protected application route', function 
 it('applies a moderation permission change on the next request and can revoke it', function () {
     $actor = User::factory()->create(['role' => 'sysop']);
     $member = User::factory()->create(['role' => 'user']);
-    $this->actingAs($member)->get('/mod')->assertForbidden();
+    $this->actingAs($member)->get(route('staff.torrents.moderation.index'))->assertForbidden();
     foreach ([1, 0] as $grant) {
         $this->actingAs($actor)->patch(route('sysop.permissions.roles.update'), [
             'role' => 'user', 'permissions' => ['moderation_view' => $grant], 'audit_reason' => 'Review access',
         ])->assertSessionHasNoErrors();
-        $this->actingAs($member)->get('/mod')->assertStatus($grant ? 200 : 403);
+        $this->actingAs($member)->get(route('staff.torrents.moderation.index'))->assertStatus($grant ? 200 : 403);
     }
 });
 

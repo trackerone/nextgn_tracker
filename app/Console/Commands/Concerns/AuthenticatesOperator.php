@@ -33,7 +33,7 @@ trait AuthenticatesOperator
             if (! app(TwoFactorAuthenticationProvider::class)->verify($secret, (string) $this->secret('Authenticator code'))) {
                 return null;
             }
-        } elseif (config('security.admin_two_factor.required', true)) {
+        } elseif ($actor->enforceAdminTwoFactor()) {
             return null;
         }
 

@@ -16,10 +16,10 @@ class EloquentConversationRepository implements ConversationRepositoryInterface
     {
         return Conversation::query()
             ->select(['id', 'user_a_id', 'user_b_id', 'last_message_at', 'created_at', 'updated_at'])
-            ->forUser((int) $user->getKey())
+            ->visibleTo($user)
             ->with([
-                'userA:id,name',
-                'userB:id,name',
+                'userA:id,name,public_slug',
+                'userB:id,name,public_slug',
                 'lastMessage' => static fn ($query) => $query
                     ->select([
                         'messages.id',
@@ -31,7 +31,7 @@ class EloquentConversationRepository implements ConversationRepositoryInterface
                         'messages.created_at',
                         'messages.updated_at',
                     ])
-                    ->with('sender:id,name'),
+                    ->with('sender:id,name,public_slug'),
             ])
             ->withCount(['messages as unread_count' => static fn ($query) => $query->whereNull('read_at')->where('sender_id', '!=', $user->id)])
             ->orderByDesc('last_message_at')
@@ -59,9 +59,9 @@ class EloquentConversationRepository implements ConversationRepositoryInterface
             }
 
             return $conversation->fresh([
-                'userA:id,name',
-                'userB:id,name',
-                'lastMessage.sender:id,name',
+                'userA:id,name,public_slug',
+                'userB:id,name,public_slug',
+                'lastMessage.sender:id,name,public_slug',
             ]);
         });
     }

@@ -39,6 +39,35 @@ final class DigestDeliveryTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_denied_recipient_gets_no_digest_even_for_earlier_messages(): void
+    {
+        Notification::fake();
+        $recipient = $this->unread();
+        $this->denyMessages($recipient);
+        $this->artisan('pm:digest daily')->assertSuccessful();
+        Notification::assertNothingSent();
+    }
+
+    public function test_queued_message_previews_recheck_access_at_delivery(): void
+    {
+        $recipient = $this->unread();
+        $message = \App\Models\Message::sole();
+        $digest = new PrivateMessageDigestNotification(collect([$message]), 'daily');
+        $notice = new \App\Notifications\NewPrivateMessageNotification($message);
+        $this->assertTrue($digest->shouldSend($recipient, 'mail'));
+        $this->assertTrue($notice->shouldSend($recipient, 'database'));
+        $this->denyMessages($recipient);
+        $this->assertFalse($digest->shouldSend($recipient, 'mail'));
+        $this->assertFalse($notice->shouldSend($recipient, 'database'));
+    }
+
+    private function denyMessages(User $recipient): void
+    {
+        \App\Models\UserPermissionOverride::create([
+            'user_id' => $recipient->id, 'permission' => 'messages.access', 'allowed' => false,
+        ]);
+    }
+
     public function test_retries_and_overlapping_frequencies_do_not_repeat_a_message(): void
     {
         Notification::fake();

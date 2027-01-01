@@ -4,7 +4,9 @@
 <div class="min-w-0 space-y-6 break-words">
     <header class="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
         <div><h1 class="text-3xl font-bold">Private messages</h1><p class="mt-2 text-sm text-slate-400">Your conversations with other members.</p></div>
-        <a href="{{ route('pm.create') }}" class="rounded-xl bg-brand px-4 py-2 font-semibold text-slate-950">New message</a>
+        @if (auth()->user()->role !== 'newbie')
+            <a href="{{ route('pm.create') }}" class="rounded-xl bg-brand px-4 py-2 font-semibold text-slate-950">New message</a>
+        @endif
     </header>
     <section class="space-y-4" aria-label="Inbox">
         @forelse ($conversations as $conversation)

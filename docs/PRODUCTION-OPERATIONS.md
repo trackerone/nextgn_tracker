@@ -63,6 +63,10 @@ php artisan view:cache
 php artisan nextgn:production-check
 ```
 
+On a fresh installation, run `php artisan app:create-sysop` once from a trusted interactive terminal after migrations and before opening registration. Enter the name and email, then enter and confirm the password at the hidden prompts. Never put the password in arguments, environment variables or deployment logs. The command creates a verified account and audit record and refuses to run if a sysop already exists.
+
+Sign in over HTTPS, save the recovery codes securely and confirm the authenticator code before opening the dashboard. Sign out and confirm that the next login requires a second factor. Do not run this interactive step in automated upgrades or use it for password recovery.
+
 Common failure points and fixes:
 - `APP_KEY` error: rerun `php artisan key:generate --force` and persist value in secrets.
 - DB connection failed: verify host/user/password/database/port and network ACLs.

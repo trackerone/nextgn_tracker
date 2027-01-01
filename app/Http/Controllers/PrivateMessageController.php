@@ -80,8 +80,8 @@ class PrivateMessageController extends Controller
         $inbox->markConversationAlertsRead($request->user(), (int) $conversation->id);
 
         $conversation->load([
-            'userA:id,name',
-            'userB:id,name',
+            'userA:id,name,public_slug',
+            'userB:id,name,public_slug',
             'messages' => static fn ($query) => $query
                 ->select([
                     'messages.id',
@@ -93,7 +93,7 @@ class PrivateMessageController extends Controller
                     'messages.created_at',
                     'messages.updated_at',
                 ])
-                ->with('sender:id,name')
+                ->with('sender:id,name,public_slug')
                 ->orderBy('created_at'),
         ]);
 
@@ -121,6 +121,7 @@ class PrivateMessageController extends Controller
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
+        abort_unless(Conversation::canDeliver($user, $recipient), 403);
         $html = $this->markdownService->render($data['body_md']);
 
         $conversation = $this->conversations->startConversation($user, $recipient);
@@ -132,9 +133,9 @@ class PrivateMessageController extends Controller
         ]);
 
         $conversation->load([
-            'userA:id,name',
-            'userB:id,name',
-            'lastMessage.sender:id,name',
+            'userA:id,name,public_slug',
+            'userB:id,name,public_slug',
+            'lastMessage.sender:id,name,public_slug',
         ]);
 
         $recipientKey = $conversation->otherParticipantId($senderId);

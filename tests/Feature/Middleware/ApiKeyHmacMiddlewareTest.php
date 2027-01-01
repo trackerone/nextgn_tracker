@@ -299,6 +299,18 @@ class ApiKeyHmacMiddlewareTest extends TestCase
             ->assertJson(['message' => 'Unauthorized.']);
     }
 
+    public function test_nonce_covers_inclusive_future_timestamp_window(): void
+    {
+        $this->freezeTime();
+        config(['security.api.allowed_time_skew_seconds' => 300]);
+        $key = ApiKey::generateKey();
+        ApiKey::factory()->withPlainKey($key)->for(User::factory())->create();
+        $headers = $this->signedHeaders($key, (string) now()->addSeconds(300)->timestamp);
+        $this->withHeaders($headers)->getJson('/api/user')->assertOk();
+        $this->travel(600)->seconds();
+        $this->withHeaders($headers)->getJson('/api/user')->assertUnauthorized();
+    }
+
     public function test_unhashed_key_counter_reports_remaining_keys(): void
     {
         ApiKey::factory()->state(['key' => bin2hex(random_bytes(32)), 'key_hash' => null])->for(User::factory())->create();

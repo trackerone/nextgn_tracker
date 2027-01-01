@@ -87,14 +87,14 @@ final class NotificationInbox
             ->whereIn('id', $messageIds)
             ->get()->keyBy('id');
 
-        $mayReadMessages = PermissionService::allow($user, 'messages.access');
+        $mayReadMessages = Conversation::canOpenInbox($user);
         $conversationIds = $messageItems
             ->map(static fn ($item): mixed => $item->data['conversation_id'] ?? null)
             ->filter(static fn (mixed $id): bool => is_int($id) || (is_string($id) && ctype_digit($id)))
             ->all();
 
         $ownedConversations = $mayReadMessages
-            ? Conversation::query()->forUser((int) $user->getKey())->whereIn('id', $conversationIds)->pluck('id')->mapWithKeys(
+            ? Conversation::query()->visibleTo($user)->whereIn('id', $conversationIds)->pluck('id')->mapWithKeys(
                 static fn ($id): array => [(int) $id => true]
             )->all()
             : [];
