@@ -57,6 +57,7 @@ final class RegistrationModesTest extends TestCase
         $this->assertAuthenticated();
         $this->assertDatabaseHas('users', [
             'email' => 'open-member@example.test',
+            'role' => User::ROLE_NEWBIE,
             'invited_by_id' => null,
         ]);
     }
@@ -81,6 +82,7 @@ final class RegistrationModesTest extends TestCase
 
         $this->assertDatabaseHas('users', [
             'email' => 'referred-member@example.test',
+            'role' => User::ROLE_NEWBIE,
             'invited_by_id' => $inviter->id,
         ]);
         $this->assertDatabaseHas('invites', [

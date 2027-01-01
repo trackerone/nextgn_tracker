@@ -33,6 +33,8 @@ it('requires sysop, thresholds and a reason before enabling hourly promotion', f
 
     $this->artisan('users:promote-newbies')->assertSuccessful();
     expect(app(SiteSettingsRepository::class)->getJson('roles.newbie_promotion'))->toBe([]);
+    $this->patch($url, ['upload_gb' => -1, 'ratio' => -1] + $payload)
+        ->assertSessionHasErrors(['upload_gb', 'ratio']);
     $this->patch($url, $payload)->assertSessionHasNoErrors()->assertRedirect();
     expect(AuditLog::where('action', 'promotion.settings')->firstOrFail()->metadata['audit_reason'])->toBe('Launch');
 });
@@ -92,9 +94,13 @@ it('respects manual demotion until explicit sysop release', function (string $ro
         ->patch(route('admin.users.role.update', $target), ['role' => 'newbie'] + $reason)->assertRedirect();
     $this->artisan('users:promote-newbies')->assertSuccessful();
     expect($target->refresh()->role)->toBe('newbie');
+    $target->fill(['promotion_blocked' => false])->save();
+    expect((bool) $target->refresh()->promotion_blocked)->toBeTrue();
     $url = route('sysop.permissions.release', $target);
     $this->actingAs(User::factory()->create(['role' => 'admin']))->patch($url, $reason)->assertForbidden();
-    $this->actingAs($sysop)->patch($url, [])->assertSessionHasErrors('audit_reason');
+    $this->actingAs($sysop)->get(route('sysop.permissions.index', ['user' => $target->id]))
+        ->assertOk()->assertSee('Remove block');
+    $this->patch($url, [])->assertSessionHasErrors('audit_reason');
     $this->patch($url, $reason)->assertRedirect();
     $this->artisan('users:promote-newbies')->assertSuccessful();
     expect($target->refresh()->role)->toBe('user')
