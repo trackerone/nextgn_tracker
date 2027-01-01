@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Conversation;
+use App\Models\Post;
+use App\Models\Topic;
+use App\Models\User;
+use App\Models\UserPermissionOverride;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+it('protects sysop and unattributed denials from admin writes', function (bool $legacy, string $state): void {
+    $target = User::factory()->create();
+    $sysop = User::factory()->create(['role' => 'sysop']);
+    $url = route('admin.users.permission.update', $target);
+    $input = ['feature' => 'forum', 'audit_reason' => 'Review'];
+    if ($legacy) {
+        UserPermissionOverride::create(['user_id' => $target->id, 'permission' => 'forum.access', 'allowed' => false]);
+    } else {
+        $this->actingAs($sysop)->post($url, ['state' => 'deny'] + $input)->assertRedirect();
+    }
+    $this->actingAs(User::factory()->create(['role' => 'admin']))->post($url, ['state' => $state] + $input)->assertForbidden();
+    $row = UserPermissionOverride::sole();
+    expect($row->allowed)->toBeFalse()->and($row->set_by_user_id)->toBe($legacy ? null : $sysop->id);
+    $this->actingAs($sysop)->post($url, ['state' => 'inherit'] + $input)->assertRedirect();
+    expect(UserPermissionOverride::count())->toBe(0);
+})->with([true, false])->with(['allow', 'inherit', 'deny']);
+
+it('limits post author fields', function (string $operation): void {
+    $user = User::factory()->create(['role' => 'moderator']);
+    $topic = Topic::factory()->create(['user_id' => $user->id, 'is_locked' => false]);
+    $post = Post::factory()->create(['topic_id' => $topic->id, 'user_id' => $user->id]);
+    $this->actingAs($user);
+    $body = ['body_md' => 'Public reply'];
+    if ($operation === 'restore') {
+        $post->delete();
+    }
+    $response = match ($operation) {
+        'update' => $this->patchJson(route('posts.update', $post), $body),
+        'restore' => $this->postJson(route('posts.restore', $post)),
+        'store' => $this->postJson(route('topics.posts.store', $topic->id), $body),
+        'show' => $this->getJson(route('topics.show', $topic->slug)),
+        'topic' => $this->postJson('/topics', ['title' => 'Test conversation'] + $body),
+    };
+    $response->assertSuccessful()->assertDontSee($user->email);
+    foreach (match ($operation) {
+        'show' => ['topic.author', 'posts.data.0.author'],
+        'topic' => ['author', 'posts.0.author'],
+        default => ['author'],
+    } as $path) {
+        expect(array_keys($response->json($path)))->toEqualCanonicalizing(['id', 'name', 'public_slug']);
+    }
+})->with(['update', 'restore', 'store', 'show', 'topic']);
+
+it('requires moderation for locked posts', function (string $operation): void {
+    $owner = User::factory()->create();
+    $topic = Topic::factory()->create(['is_locked' => true]);
+    $post = Post::factory()->create(['topic_id' => $topic->id, 'user_id' => $owner->id]);
+    $call = fn () => $operation === 'delete'
+        ? $this->deleteJson(route('posts.destroy', $post))
+        : $this->patchJson(route('posts.update', $post), ['body_md' => 'Updated reply']);
+    $this->actingAs($owner);
+    $call()->assertForbidden();
+    $this->actingAs(User::factory()->create(['role' => 'moderator']));
+    $call()->assertSuccessful();
+})->with(['update', 'delete']);
+
+it('removes the demo endpoint', function (): void {
+    $this->actingAs(User::factory()->create(['role' => 'moderator']))->get('/mod')->assertNotFound();
+});
+
+it('checks the recipient on both PM paths', function (bool $reply): void {
+    $sender = User::factory()->create();
+    $recipient = User::factory()->create();
+    $this->actingAs($sender);
+    $input = ['recipient_id' => $recipient->id, 'body_md' => 'Test message'];
+    if ($reply) {
+        $this->postJson('/pm', $input)->assertCreated();
+    }
+    UserPermissionOverride::create(['user_id' => $recipient->id, 'permission' => 'messages.access', 'allowed' => false]);
+    $this->postJson($reply ? route('pm.messages.store', Conversation::sole()) : '/pm', $input)->assertForbidden();
+    $this->assertDatabaseCount('messages', $reply ? 1 : 0);
+})->with([true, false]);
+
+it('allows only replies to staff contact for newbies and respects explicit denial', function (): void {
+    $staff = User::factory()->create(['role' => 'moderator']);
+    $new = User::factory()->create(['role' => 'newbie']);
+    $body = ['body_md' => 'Staff contact'];
+    $input = ['recipient_id' => $new->id] + $body;
+    $this->actingAs($staff)->postJson('/pm', $input)->assertCreated();
+    $chat = Conversation::sole();
+    $this->actingAs($new)->getJson(route('pm.show', $chat))->assertOk();
+    $this->get('/pm')->assertOk()->assertSee('Staff contact')->assertDontSee('New message');
+    $this->postJson(route('pm.messages.store', $chat), $body)->assertCreated();
+    $this->get('/pm/create')->assertForbidden();
+    $this->postJson('/pm', ['recipient_id' => $staff->id] + $body)->assertForbidden();
+    $this->actingAs(User::factory()->create())->postJson('/pm', $input)->assertForbidden();
+    UserPermissionOverride::create(['user_id' => $new->id, 'permission' => 'messages.access', 'allowed' => false]);
+    $this->actingAs($new)->getJson(route('pm.show', $chat))->assertForbidden();
+    $this->postJson(route('pm.messages.store', $chat), $body)->assertForbidden();
+    $this->actingAs($staff)->postJson('/pm', $input)->assertForbidden();
+});

@@ -24,6 +24,35 @@ final class AdminTwoFactorAuthenticationTest extends TestCase
         config()->set('security.admin_two_factor.required', true);
     }
 
+    public function test_first_sysop_requires_confirmed_two_factor_even_when_optional_elsewhere(): void
+    {
+        config(['security.admin_two_factor.required' => false]);
+        $this->assertDatabaseCount('users', 0);
+        $password = 'Local-Only-83!twelve';
+        $this->artisan('app:create-sysop')->expectsQuestion('Name', 'Founder')
+            ->expectsQuestion('Email', 'founder@example.test')
+            ->expectsQuestion('Password', $password)
+            ->expectsQuestion('Confirm password', $password)->assertSuccessful();
+        $user = User::sole();
+        $this->assertTrue($user->isSysop() && $user->hasVerifiedEmail());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'user.sysop_created', 'target_id' => $user->id]);
+        $this->artisan('app:create-sysop')->assertFailed();
+        $this->assertDatabaseCount('users', 1);
+        $credentials = ['email' => $user->email, 'password' => $password];
+        $setup = route('admin-two-factor.setup');
+        $this->post('/login', $credentials)->assertRedirect($setup);
+        $this->get('/home')->assertRedirect($setup);
+        $this->get('/admin')->assertRedirect($setup);
+        $this->get($setup)->assertOk()->assertSee('Recovery codes');
+        $this->get('/home')->assertRedirect($setup);
+        $this->post(route('admin-two-factor.confirm'), [
+            'code' => $this->currentCode($this->decryptedSecret($user->refresh())),
+        ])->assertRedirect($setup);
+        $this->get('/admin')->assertOk();
+        $this->post('/logout');
+        $this->post('/login', $credentials)->assertRedirect(route('admin-two-factor.challenge'));
+    }
+
     public function test_member_login_is_unchanged_when_admin_two_factor_is_required(): void
     {
         $member = User::factory()->create();
