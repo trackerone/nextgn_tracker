@@ -9,11 +9,16 @@ use App\Contracts\TopicRepositoryInterface;
 use App\Http\Requests\Forum\StoreTopicRequest;
 use App\Models\Forum;
 use App\Models\Topic;
+use App\Models\User;
+use App\Services\Logging\AuditLogger;
 use App\Services\MarkdownService;
 use App\Services\TopicSlugService;
+use App\Support\Roles\RoleLevel;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 class TopicController extends Controller
@@ -27,24 +32,77 @@ class TopicController extends Controller
         // Dependencies are injected via the constructor.
     }
 
-    public function storeForum(Request $request): Response
+    public function storeForum(Request $request, AuditLogger $audit): Response
     {
         $this->authorize('create', Forum::class);
+        $restricted = $request->hasAny(['min_read_role', 'min_write_role']);
+        abort_if($restricted && ! $request->user()?->isSysop(), 403);
         $data = $request->validate(['name' => ['required', 'string', 'min:2', 'max:100', 'unique:forums,name']]);
-        $forum = Forum::query()->create($data);
+        $limits = $restricted ? $this->limits($request, false) : [];
+        $forum = DB::transaction(function () use ($data, $limits, $audit, $request): Forum {
+            $forum = Forum::query()->create($data)->refresh();
+            if ($limits !== []) {
+                $this->saveLimits($forum, $limits, $request, $audit);
+            }
+
+            return $forum;
+        });
 
         return redirect()->route('forums.show', $forum);
     }
 
+    public function updateAccess(Request $request, Forum $forum, AuditLogger $audit): Response
+    {
+        abort_unless($request->user()?->isSysop(), 403);
+        $limits = $this->limits($request, true);
+        $this->saveLimits($forum->refresh(), $limits, $request, $audit);
+
+        return redirect()->route('forums.show', $forum);
+    }
+
+    /** @return array{min_read_role: ?string, min_write_role: ?string} */
+    private function limits(Request $request, bool $editing): array
+    {
+        $data = $request->validate([
+            'min_read_role' => [$editing ? 'present' : 'sometimes', 'nullable', Rule::in(User::ROLES)],
+            'min_write_role' => [$editing ? 'present' : 'sometimes', 'nullable', Rule::in(User::ROLES)],
+            'audit_reason' => [$editing || $request->anyFilled(['min_read_role', 'min_write_role']) ? 'required' : 'nullable', 'string', 'max:1000'],
+        ]);
+        $read = $data['min_read_role'] ?? null;
+        $write = $data['min_write_role'] ?? null;
+        if ($read !== null && ($write === null || RoleLevel::forSlug($write) < RoleLevel::forSlug($read))) {
+            throw ValidationException::withMessages(['min_write_role' => __('forum_access.order')]);
+        }
+
+        return ['min_read_role' => $read, 'min_write_role' => $write];
+    }
+
+    /** @param  array<string, string|null>  $limits */
+    private function saveLimits(Forum $forum, array $limits, Request $request, AuditLogger $audit): void
+    {
+        $before = $forum->only(array_keys($limits));
+        $forum->forceFill($limits);
+        if (! $forum->isDirty(array_keys($limits))) {
+            return;
+        }
+        $forum->save();
+        $audit->log('forum.access_changed', $forum, [
+            'actor_user_id' => $request->user()?->id,
+            'previous' => $before,
+            'values' => $limits,
+            'audit_reason' => trim((string) $request->input('audit_reason')),
+        ]);
+    }
+
     public function index(Request $request, ?Forum $forum = null): Response
     {
-        $topics = $this->topics->paginate(perPage: 20, forumId: $forum?->getKey());
+        $topics = $this->topics->paginate($request->user(), perPage: 20, forumId: $forum?->getKey());
 
         if (! $request->expectsJson()) {
             return response()->view('forum.index', [
                 'topics' => $topics,
                 'forum' => $forum,
-                'forums' => Forum::query()->orderBy('name')->get()->keyBy('id'),
+                'forums' => Forum::query()->readableBy($request->user())->orderBy('name')->get()->keyBy('id'),
             ]);
         }
 

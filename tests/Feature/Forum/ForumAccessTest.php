@@ -93,3 +93,71 @@ it('filters before pagination and hides direct reads and mutations even from the
     $this->postJson('/posts/'.$removed->id.'/restore')->assertNotFound();
     expect($post->refresh()->body_md)->toBe('HiddenText')->and($removed->refresh()->trashed())->toBeTrue();
 });
+
+it('allows reading but requires uploader for every write, including the General shortcut', function (): void {
+    $general = Forum::where('name', 'General')->sole();
+    $sysop = User::factory()->create(['role' => 'sysop']);
+    $reader = User::factory()->create(['role' => 'power_user']);
+    $topic = Topic::factory()->create(['forum_id' => $general->id, 'user_id' => $reader->id, 'is_locked' => false]);
+    $post = Post::factory()->create(['topic_id' => $topic->id, 'user_id' => $reader->id]);
+    $url = '/forums/'.$general->id;
+    $limits = ['min_read_role' => null, 'min_write_role' => 'uploader', 'audit_reason' => 'Upload team writes'];
+    $this->actingAs($sysop)->patch($url.'/access', $limits)->assertRedirect();
+    $body = ['title' => 'Test topic', 'body_md' => 'New words'];
+    $this->actingAs($reader)->get($url)->assertOk()->assertDontSee('Start a topic');
+    $this->get('/topics/'.$topic->slug)->assertOk()->assertDontSee('Post reply')->assertDontSee('Rename topic')->assertDontSee('Edit post');
+    $this->get('/forum/new-topic')->assertForbidden();
+    $this->get($url.'/topics/create')->assertForbidden();
+    $this->postJson('/topics', $body)->assertForbidden();
+    $this->postJson($url.'/topics', $body)->assertForbidden();
+    $this->postJson('/topics/'.$topic->id.'/posts', $body)->assertForbidden();
+    $this->patchJson('/topics/'.$topic->id, $body)->assertForbidden();
+    $this->patchJson('/posts/'.$post->id, $body)->assertForbidden();
+    $this->deleteJson('/posts/'.$post->id)->assertForbidden();
+    foreach (['uploader', 'moderator', 'admin', 'sysop'] as $role) {
+        $this->actingAs(User::factory()->create(['role' => $role]))->get($url)->assertOk()->assertSee('Start a topic');
+        $this->postJson('/topics/'.$topic->id.'/posts', $body)->assertCreated();
+    }
+    $this->actingAs($sysop)->patch($url.'/access', ['min_write_role' => null] + $limits)->assertRedirect();
+    $this->actingAs($reader)->postJson('/topics', $body)->assertCreated();
+    expect(AuditLog::where('action', 'forum.access_changed')->count())->toBe(2);
+});
+
+it('shows all choices only to sysop and validates rank order and audit reasons', function (): void {
+    $sysop = User::factory()->create(['role' => 'sysop']);
+    $url = '/forums/'.Forum::where('name', 'General')->sole()->id;
+    $this->actingAs($sysop);
+    foreach (['/topics', $url] as $path) {
+        $page = $this->get($path)->assertOk()->assertSee('No limit')->assertSee('min_read_role')->assertSee('min_write_role');
+        foreach (User::ROLES as $role) {
+            $page->assertSee('value="'.$role.'"', false);
+        }
+    }
+    $limits = ['min_read_role' => 'admin', 'min_write_role' => 'user', 'audit_reason' => 'Review'];
+    $this->patchJson($url.'/access', $limits)->assertUnprocessable();
+    $this->postJson('/forums', ['name' => 'Bad order'] + $limits)->assertUnprocessable();
+    $this->patchJson($url.'/access', ['min_read_role' => 'Elite'] + $limits)->assertUnprocessable();
+    $this->patchJson($url.'/access', ['min_read_role' => null, 'audit_reason' => ' '] + $limits)->assertUnprocessable();
+    $this->postJson('/forums', ['name' => 'No reason', 'min_write_role' => 'user'])->assertUnprocessable();
+    $this->post('/forums', ['name' => 'Private', 'min_read_role' => 'admin', 'min_write_role' => 'sysop'] + $limits)->assertRedirect();
+    expect(AuditLog::where('action', 'forum.access_changed')->sole()->metadata['audit_reason'])->toBe('Review');
+});
+
+it('applies access denials and role changes on the next request', function (): void {
+    $staff = Forum::where('name', 'Staff')->sole();
+    $actor = User::factory()->create(['role' => 'moderator']);
+    $url = '/forums/'.$staff->id;
+    $this->actingAs($actor)->get($url)->assertOk();
+    $deny = UserPermissionOverride::create(['user_id' => $actor->id, 'permission' => 'forum.access', 'allowed' => false]);
+    $this->get($url)->assertForbidden();
+    $deny->delete();
+    $actor->forceFill(['role' => 'uploader'])->save();
+    $this->get($url)->assertNotFound();
+});
+
+it('stops before schema changes when Staff already exists', function (): void {
+    $migration = require database_path('migrations/2027_01_01_000004_add_forum_access.php');
+    $staff = Forum::where('name', 'Staff')->sole();
+    expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'Staff');
+    expect($staff->refresh()->min_read_role)->toBe('moderator');
+});
